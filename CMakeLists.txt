@@ -69,7 +69,9 @@ set_tests_properties(fibonacci PROPERTIES TIMEOUT 5)
 
 foreach(scenario IN ITEMS help bad_option extra_args fibonacci missing_file invalid_file
                           runtime_file empty state multiline comments cancel recovery
-                          unfinished unfinished_comment quit)
+                          unfinished unfinished_comment quit core_file core_repl
+                          lexical_context syntax_context runtime_context crlf_context
+                          eof_context recovery_scope)
     add_test(NAME cli_${scenario} COMMAND ${CMAKE_COMMAND}
         "-DNOVA=$<TARGET_FILE:nova>" "-DCASE=${scenario}"
         -P "${CMAKE_CURRENT_SOURCE_DIR}/tests/integration/cli.cmake")

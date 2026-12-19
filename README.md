@@ -54,6 +54,18 @@ Use `print(...);` for visible results. A continuation prompt means Nova needs mo
 
 Piped input uses the same submission rules without prompts or a banner. Diagnostics go to standard error. Exit codes are 0 for success, 64 for incorrect arguments, 65 for source errors, 70 for runtime errors and 74 for input failures. A session retains the last error status even after successful submissions.
 
+### Diagnostics
+
+For example, entering `print(1/0);` reports the operator that failed.
+
+```text
+Runtime error at 1:8: Division by zero.
+  print(1/0);
+         ^
+```
+
+In a file, the diagnostic also identifies the path. In an interactive session, line numbers restart with each submission. A failed submission leaves the session available for further input.
+
 ## C++ library
 
 To use the lexer in a C++ target linked to `nova_core`, include `lexer.hpp` and call
@@ -99,6 +111,8 @@ The [Fibonacci example](examples/fibonacci.nova) exercises a while loop, local d
 ```sh
 ctest --test-dir build -R '^fibonacci$' -V
 ```
+
+The [core language program](tests/programs/core.nova) runs through both the file and REPL entry points. The CLI tests compare output, error messages and process status.
 
 ## Reference
 

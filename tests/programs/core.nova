@@ -1,0 +1,25 @@
+// Arithmetic, comparisons and precedence
+let n = 2;
+n = n + 3 * 4;
+print(n);
+print((n - 4) / 2 % 3);
+print(-1.5);
+print(n > 10 && n >= 14 && n != 0);
+print(n < 20 && n <= 14 && n == 14);
+print(!true || false && true);
+print(null);
+print("No" + "va");
+
+/* Each iteration has a fresh
+   local binding for n. */
+let i = 0;
+while (i < 2) {
+    let n = i;
+    if (n == 0) {
+        print("first");
+    } else {
+        print("second");
+    }
+    i = i + 1;
+}
+print(n);

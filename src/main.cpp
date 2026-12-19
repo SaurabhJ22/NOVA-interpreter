@@ -22,6 +22,30 @@ constexpr auto help = "Usage: nova [file.nova | --help | --version]\n"
                       "Use print(value); to display a result.\n"
                       "Use :cancel to discard pending input and :quit or Ctrl+D to exit.\n";
 
+std::string diagnostic(std::string_view source, nova::Position position, const char* message) {
+    // Match the lexer's treatment of LF, CR and CRLF as single line endings.
+    for (std::size_t line = 1; line < position.line; ++line) {
+        const auto end = source.find_first_of("\r\n");
+        if (end == std::string_view::npos) return message;
+        source.remove_prefix(end);
+        source.remove_prefix(source.substr(0, 2) == "\r\n" ? 2 : 1);
+    }
+    const auto line = source.substr(0, source.find_first_of("\r\n"));
+    std::string excerpt;
+    std::string padding;
+    for (std::size_t i = 0; i < line.size(); ++i) {
+        const unsigned char c = line[i];
+        if (c == '\t') {
+            excerpt += "    ";
+            if (i + 1 < position.column) padding += "    ";
+        } else {
+            excerpt += (c < 32 || c == 127) ? '?' : line[i];
+            if (i + 1 < position.column) padding += ' ';
+        }
+    }
+    return std::string(message) + "\n  " + excerpt + "\n  " + padding + "^";
+}
+
 void run(const std::string& source, nova::Environment& globals) {
     const auto program = nova::parseProgram(nova::tokenize(source));
     nova::execute(program, globals, std::cout);
@@ -48,10 +72,13 @@ int runFile(const char* path) {
     try {
         run(source, globals);
     } catch (const nova::RuntimeError& error) {
-        std::cerr << path << ": " << error.what() << '\n';
+        std::cerr << path << ": " << diagnostic(source, error.position, error.what()) << '\n';
         return runtimeError;
-    } catch (const std::runtime_error& error) {
-        std::cerr << path << ": " << error.what() << '\n';
+    } catch (const nova::LexError& error) {
+        std::cerr << path << ": " << diagnostic(source, error.position, error.what()) << '\n';
+        return sourceError;
+    } catch (const nova::ParseError& error) {
+        std::cerr << path << ": " << diagnostic(source, error.position, error.what()) << '\n';
         return sourceError;
     }
     return 0;
@@ -82,19 +109,19 @@ int repl() {
         try {
             run(source, globals);
         } catch (const nova::LexError& error) {
-            if (error.incomplete) pendingError = error.what();
+            if (error.incomplete) pendingError = diagnostic(source, error.position, error.what());
             else {
-                std::cerr << error.what() << '\n';
+                std::cerr << diagnostic(source, error.position, error.what()) << '\n';
                 status = sourceError;
             }
         } catch (const nova::ParseError& error) {
-            if (error.incomplete) pendingError = error.what();
+            if (error.incomplete) pendingError = diagnostic(source, error.position, error.what());
             else {
-                std::cerr << error.what() << '\n';
+                std::cerr << diagnostic(source, error.position, error.what()) << '\n';
                 status = sourceError;
             }
         } catch (const nova::RuntimeError& error) {
-            std::cerr << error.what() << '\n';
+            std::cerr << diagnostic(source, error.position, error.what()) << '\n';
             status = runtimeError;
         }
         if (!pendingError.empty()) {
@@ -104,7 +131,10 @@ int repl() {
         source.clear();
     }
     if (interactive) std::cout << '\n';
-    if (!std::cin.eof()) return inputError;
+    if (std::cin.bad() || !std::cin.eof()) {
+        std::cerr << "Cannot read standard input.\n";
+        return inputError;
+    }
     if (!pendingError.empty()) {
         std::cerr << pendingError << '\n';
         return sourceError;

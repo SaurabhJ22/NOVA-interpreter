@@ -193,7 +193,10 @@ ExprPtr Parser::prefix(unsigned depth) {
         case T::Null:
             return std::make_unique<Expr>(Literal{Value{}, token.start});
         default:
-            throw ParseError(token.start, "Expected expression.", token.type == T::End);
+            if (token.type == T::End) {
+                throw ParseError(token.start, "Expected expression at end of input.", true);
+            }
+            throw ParseError(token.start, "Expected expression before '" + token.lexeme + "'.");
     }
 }
 } // namespace

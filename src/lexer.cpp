@@ -138,7 +138,11 @@ void Lexer::scanOne() {
         case '|':
             if (match('|')) return emit(Type::Or);
             throw LexError(tokenStart, "Expected '||'.");
-        default: throw LexError(tokenStart, "Unexpected character.");
+        default:
+            if (c >= 32 && c <= 126) {
+                throw LexError(tokenStart, std::string("Unexpected character '") + c + "'.");
+            }
+            throw LexError(tokenStart, "Unexpected character.");
     }
 }
 

@@ -10,6 +10,10 @@ File mode reads and parses the complete source before execution. The terminal lo
 
 Each complete submission executes once. Errors discard the current input buffer and leave the environment available for later submissions. POSIX terminal detection controls banner and prompt visibility.
 
+### Diagnostics
+
+The lexer, parser and evaluator report typed exceptions with one-based byte positions. The command-line layer uses the original source to display the failing line and caret. It counts CRLF as one line break and expands tabs to four spaces. Byte columns can differ from terminal display widths for multibyte characters.
+
 ### Tokenization
 
 [The lexer](../src/lexer.cpp) accepts a borrowed `std::string_view`. Each call to `nova::tokenize` starts with a fresh cursor and a vector of [tokens](../include/token.hpp).

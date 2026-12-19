@@ -11,6 +11,10 @@ Source files and interactive submissions use the same grammar. Each file or comp
 - Whitespace, // comments through the end of a line and /* comments through the first */ are skipped. Block comments do not nest.
 - Lines and byte columns start at one. Tabs occupy one column. CRLF, CR and LF each count as one line ending. Successful input ends with one End token. The first error stops scanning. Unfinished strings and comments point to their opener, invalid escapes to the backslash.
 
+## Errors and recovery
+
+Lexical and syntax errors prevent execution of the entire file or pending submission. A runtime error stops the current execution while retaining earlier output and changes to surviving variables. Local scopes unwind. The REPL accepts a new submission after an error. An incomplete submission at end of input reports a source error.
+
 ## Current expression syntax
 
 The library parses one expression ending at the end of input. Statements and semicolons are outside this entry point. From highest to lowest precedence, the supported forms are
