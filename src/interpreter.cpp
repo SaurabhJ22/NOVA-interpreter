@@ -1,5 +1,6 @@
 #include "interpreter.hpp"
 #include <cmath>
+#include <ostream>
 
 namespace nova {
 
@@ -45,15 +46,15 @@ Value numericBinary(double a, const Token& op, double b) {
     return result;
 }
 
-Value binary(const Binary& expr) {
+Value binary(const Binary& expr, Environment& scope) {
     const auto& op = expr.op;
-    const Value left = evaluate(*expr.left);
+    const Value left = evaluate(*expr.left, scope);
 
     // Let C++ short-circuit the recursive call as well as the boolean operation.
-    if (op.type == T::And) return boolean(left, op) && boolean(evaluate(*expr.right), op);
-    if (op.type == T::Or) return boolean(left, op) || boolean(evaluate(*expr.right), op);
+    if (op.type == T::And) return boolean(left, op) && boolean(evaluate(*expr.right, scope), op);
+    if (op.type == T::Or) return boolean(left, op) || boolean(evaluate(*expr.right, scope), op);
 
-    const Value right = evaluate(*expr.right);
+    const Value right = evaluate(*expr.right, scope);
     if (op.type == T::EqualEqual) return left == right;
     if (op.type == T::BangEqual) return left != right;
     if (op.type == T::Plus) {
@@ -67,22 +68,51 @@ Value binary(const Binary& expr) {
 } // namespace
 
 Value evaluate(const Expr& expression) {
+    Environment scope;
+    return evaluate(expression, scope);
+}
+
+Value evaluate(const Expr& expression, Environment& scope) {
     const auto& node = expression.node;
     if (const auto* literal = std::get_if<Literal>(&node)) return literal->value;
-    if (const auto* group = std::get_if<Grouping>(&node)) return evaluate(*group->expression);
+    if (const auto* group = std::get_if<Grouping>(&node)) return evaluate(*group->expression, scope);
     if (const auto* unary = std::get_if<Unary>(&node)) {
-        const Value operand = evaluate(*unary->operand);
+        const Value operand = evaluate(*unary->operand, scope);
         switch (unary->op.type) {
             case T::Minus: return -number(operand, unary->op);
             case T::Bang: return !boolean(operand, unary->op);
             default: throw RuntimeError(unary->op.start, "Unknown unary operator.");
         }
     }
-    if (const auto* expr = std::get_if<Binary>(&node)) return binary(*expr);
+    if (const auto* expr = std::get_if<Binary>(&node)) return binary(*expr, scope);
     if (const auto* variable = std::get_if<Variable>(&node)) {
-        throw RuntimeError(variable->name.start, "Variable lookup is not supported yet.");
+        return scope.lookup(variable->name);
     }
-    throw RuntimeError(std::get<Assignment>(node).name.start, "Assignment is not supported yet.");
+    const auto& assignment = std::get<Assignment>(node);
+    auto& target = scope.lookup(assignment.name);
+    target = evaluate(*assignment.value, scope);
+    return target;
+}
+
+void execute(const Program& program, Environment& scope, std::ostream& output) {
+    for (const auto& statement : program) {
+        if (const auto* declaration = std::get_if<LetStmt>(&statement)) {
+            const auto& name = declaration->name;
+            // Reject duplicates before an initializer can change other bindings.
+            if (scope.containsLocal(name)) {
+                throw RuntimeError(name.start, "Duplicate declaration of '" + name.lexeme + "'.");
+            }
+            scope.define(name, evaluate(declaration->initializer, scope));
+        } else if (const auto* print = std::get_if<PrintStmt>(&statement)) {
+            output << formatValue(evaluate(print->expression, scope)) << '\n';
+        } else if (const auto* expr = std::get_if<ExpressionStmt>(&statement)) {
+            evaluate(expr->expression, scope);
+        } else {
+            const auto& block = std::get<std::unique_ptr<Block>>(statement);
+            Environment local(&scope);
+            execute(block->statements, local, output);
+        }
+    }
 }
 
 } // namespace nova

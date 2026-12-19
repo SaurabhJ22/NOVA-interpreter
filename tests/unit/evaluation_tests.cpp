@@ -80,8 +80,8 @@ void test(std::string_view name) {
     } else if (name == "positions") {
         reject("1 +\n  2 / 0", "Division", 5, 2);
         reject("(1/0) + (2%0)", "Division", 3);
-        reject("x", "Variable", 1);
-        reject("x = 1", "Assignment", 1);
+        reject("x", "Undefined variable", 1);
+        reject("x = 1", "Undefined variable", 1);
     } else {
         throw std::runtime_error("Unknown test");
     }

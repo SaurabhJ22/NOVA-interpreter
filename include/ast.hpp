@@ -6,6 +6,7 @@
 #include <memory>
 #include <utility>
 #include <variant>
+#include <vector>
 
 namespace nova {
 
@@ -59,6 +60,17 @@ struct PrintStmt {
     Expr expression;
 };
 
-using Stmt = std::variant<ExpressionStmt, PrintStmt>;
+struct LetStmt {
+    Token name;
+    Expr initializer;
+};
+
+struct Block;
+using Stmt = std::variant<ExpressionStmt, PrintStmt, LetStmt, std::unique_ptr<Block>>;
+using Program = std::vector<Stmt>;
+
+struct Block {
+    Program statements;
+};
 
 } // namespace nova

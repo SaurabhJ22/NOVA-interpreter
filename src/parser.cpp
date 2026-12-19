@@ -40,13 +40,22 @@ double number(const Token& token) {
 
 class Parser {
 public:
-    explicit Parser(const std::vector<Token>& tokens) : tokens(tokens) {}
-
-    Expr parse() {
+    explicit Parser(const std::vector<Token>& tokens) : tokens(tokens) {
         if (tokens.empty() || tokens.back().type != T::End) {
             throw ParseError(tokens.empty() ? Position{} : tokens.back().start,
                              "Missing end token.");
         }
+    }
+
+    Program program() {
+        Program result;
+        while (current < tokens.size() - 1) {
+            result.push_back(statement(0));
+        }
+        return result;
+    }
+
+    Expr parse() {
         auto root = expression(1, 0);
         if (current != tokens.size() - 1) {
             throw ParseError(peek().start, "Unexpected token after expression.");
@@ -60,9 +69,50 @@ private:
     unsigned operators = 0;
 
     const Token& peek() const { return tokens[current]; }
+    const Token& consume(T type, const char* message) {
+        if (peek().type != type) throw ParseError(peek().start, message);
+        return tokens[current++];
+    }
+
+    Stmt statement(unsigned depth);
     ExprPtr expression(int minimum, unsigned depth);
     ExprPtr prefix(unsigned depth);
 };
+
+Stmt Parser::statement(unsigned depth) {
+    if (peek().type == T::LeftBrace) {
+        if (depth >= 128) throw ParseError(peek().start, "Block nesting limit exceeded.");
+        ++current;
+        auto block = std::make_unique<Block>();
+        while (peek().type != T::RightBrace && peek().type != T::End) {
+            block->statements.push_back(statement(depth + 1));
+        }
+        consume(T::RightBrace, "Expected '}' after block.");
+        return block;
+    }
+
+    operators = 0;
+    if (peek().type == T::Let) {
+        ++current;
+        const Token& name = consume(T::Identifier, "Expected variable name.");
+        consume(T::Equal, "Expected '=' after variable name.");
+        auto initializer = expression(1, 0);
+        consume(T::Semicolon, "Expected ';' after declaration.");
+        return LetStmt{name, std::move(*initializer)};
+    }
+    if (peek().type == T::Print) {
+        const Position keyword = tokens[current++].start;
+        consume(T::LeftParen, "Expected '(' after print.");
+        auto value = expression(1, 0);
+        consume(T::RightParen, "Expected ')' after value.");
+        consume(T::Semicolon, "Expected ';' after print.");
+        return PrintStmt{keyword, std::move(*value)};
+    }
+
+    auto value = expression(1, 0);
+    consume(T::Semicolon, "Expected ';' after expression.");
+    return ExpressionStmt{std::move(*value)};
+}
 
 ExprPtr Parser::expression(int minimum, unsigned depth) {
     if (depth >= 256) {
@@ -121,6 +171,10 @@ ExprPtr Parser::prefix(unsigned depth) {
 
 Expr parseExpression(const std::vector<Token>& tokens) {
     return Parser(tokens).parse();
+}
+
+Program parseProgram(const std::vector<Token>& tokens) {
+    return Parser(tokens).program();
 }
 
 } // namespace nova

@@ -1,6 +1,8 @@
 #pragma once
 
 #include "ast.hpp"
+#include "environment.hpp"
+#include <iosfwd>
 #include <stdexcept>
 
 namespace nova {
@@ -12,5 +14,7 @@ public:
 };
 
 Value evaluate(const Expr& expression);
+Value evaluate(const Expr& expression, Environment& scope);
+void execute(const Program& program, Environment& scope, std::ostream& output);
 
 } // namespace nova

@@ -33,18 +33,24 @@ The parser borrows the token sequence during a call. The returned tree owns its 
 
 [The evaluator](../src/interpreter.cpp) recursively visits an expression and returns a Value. Literals supply values directly. Grouping delegates to the enclosed expression. Unary operators check one operand. Binary operators evaluate the left operand first so logical operators can skip the right subtree. RuntimeError carries the failing source position. The library leaves display and recovery to the caller.
 
+### Programs and environments
+
+The parser builds a complete vector of statements before execution begins. Each block owns a nested vector. The interpreter walks statements in order and sends print output to the caller's stream.
+
+An [environment](../include/environment.hpp) stores bindings in a hash map. Each block creates a local environment with a non-owning pointer to the enclosing scope. The caller remains alive throughout the block. Lookup walks outward to the nearest binding for both reads and writes. Passing the current environment by reference keeps the caller's scope intact when an exception unwinds a block. This lifetime model will need extension for escaping closures.
+
 ## Planned execution pipeline
 
 ```text
 Source → Lexer → Tokens → Parser → Syntax tree → Resolver → Interpreter → Output
 ```
 
-The parser will also build statement nodes for declarations, blocks and control flow. The resolver will associate names with lexical scopes and check where loop control and returns are valid. The interpreter will extend expression evaluation with environments to store bindings and callable objects for user functions and built-ins.
+The parser will also build statement nodes for control flow. The resolver will associate names with lexical scopes and check where loop control and returns are valid. The interpreter will extend expression evaluation with callable objects for user functions and built-ins.
 
 ### Ownership and lifetime
 
 A function retained across interactive submissions could keep its original tree alive through a shared root. This avoids dangling references at the cost of retaining unused nodes.
 
-The value variant could later include handles to mutable arrays and functions. Nested environments need an enclosing scope link. A scope guard could restore the previous environment on normal exit, errors and early returns.
+The value variant could later include handles to mutable arrays and functions.
 
 Closures can create cycles when a captured environment contains the function itself. Shared ownership alone cannot reclaim these cycles. Session-owned storage with non-owning handles would simplify cleanup at shutdown but could retain objects during long sessions. The runtime ownership model remains open.

@@ -2,7 +2,7 @@
 
 ## Current lexer behavior
 
-The C++ library evaluates single scalar expressions. The CLI prints the startup banner.
+The C++ library evaluates expressions and executes statements. The CLI prints the startup banner.
 
 - Identifiers follow `[A-Za-z_][A-Za-z_0-9]*`. Keywords are case-sensitive whole words. Reserved words are let, print, if, else, while, for, break, continue, fun, return, true, false and null. Library names remain identifiers.
 - Numbers use digits with an optional decimal fraction containing at least one digit after the dot. Signs are separate tokens. Exponents are unsupported. The parser converts number tokens to doubles and rejects out-of-range values.
@@ -46,11 +46,11 @@ Very large or small numbers can display in scientific notation. This display for
 - Division uses floating-point arithmetic. Remainder uses a quotient truncated toward zero, so `-5.5 % 2` yields `-1.5`. Division and remainder reject either sign of zero as the divisor. Non-finite arithmetic results raise an overflow error.
 - Ordering requires numbers. Equality compares values of the same type exactly. Different types compare unequal, and null equals null.
 - Logical operators require booleans. Evaluation proceeds left to right. A false left operand of `&&` or a true left operand of `||` skips the right operand entirely.
-- Runtime errors include the offending operator location. Variable reads and assignments currently raise errors at the name when evaluated.
+- Runtime errors include the offending operator location. Undefined variables and duplicate declarations point to the name.
 
-## Planned language semantics
+## Statements and scopes
 
-The examples below illustrate the proposed syntax. Statement execution is still in development.
+A program contains zero or more statements. Declarations, expression statements and print statements end in semicolons. A block encloses statements in braces and needs no semicolon. Blocks nest up to 128 levels. Syntax errors prevent the entire program from running. Runtime errors stop execution and preserve earlier effects.
 
 ### Variables
 
@@ -65,9 +65,31 @@ Nova is dynamically typed.
 
 Variables must be declared before use.
 
-Support reassignment and variable shadowing.
+A declaration requires an initializer. The initializer runs before the new binding becomes visible, so it can read an outer variable of the same name. A duplicate in the current scope fails before its initializer runs. Assignment updates the nearest existing binding and returns the assigned value. An expression statement discards its result.
 
-Report undefined variables and duplicate declarations within the same scope.
+### Printing
+
+`print(expression);` writes the formatted value and a newline.
+
+### Block Scoping
+
+    let x = 10;
+
+    {
+        let x = 20;
+        print(x);
+    }
+
+    print(x);
+
+Expected output:
+
+    20
+    10
+
+A block's local names disappear on exit, including after an error. Assignments to outer names persist.
+
+## Planned language extensions
 
 ### Additional runtime types
 
@@ -92,15 +114,6 @@ Assignment must be right-associative.
 Ordinary binary arithmetic operators must be left-associative.
 
 Reject invalid assignment targets.
-
-### Printing
-
-    print("Hello, Nova!");
-    print(10 + 20);
-
-Print values in a readable format with a trailing newline.
-
-Support printing arrays and readable representations of functions.
 
 ### Conditional Statements
 
@@ -150,26 +163,6 @@ Ensure continue executes the increment expression before the next condition chec
 Reject break and continue outside valid loop contexts.
 
 A function declared or called inside a loop must not incorrectly break or continue its caller's loop.
-
-### Block Scoping
-
-    let x = 10;
-
-    {
-        let x = 20;
-        print(x);
-    }
-
-    print(x);
-
-Expected output:
-
-    20
-    10
-
-Support lexical scoping and access to enclosing scopes.
-
-Ensure scope restoration after errors, returns, break and continue.
 
 ### Comments
 

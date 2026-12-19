@@ -1,12 +1,12 @@
 # Nova
 
-Nova is a tree-walk interpreter in development for a small, dynamically typed language. The C++17 library supports tokenization, expression parsing, evaluation and scalar value formatting. The command-line program prints a startup banner. It cannot yet execute `.nova` files or start an interactive session.
+Nova is a tree-walk interpreter in development for a small, dynamically typed language. The C++17 library supports tokenization, expression evaluation, variable declarations, assignment, printing and nested blocks. The command-line program prints a startup banner. It cannot yet execute `.nova` files or start an interactive session.
 
 ## Features and architecture
 
 The lexer recognizes identifiers, keywords, decimal numbers, escaped strings, operators and punctuation. It skips line and block comments and reports lexical errors with a line and column.
 
-The `nova_core` library exposes `nova::tokenize` through [lexer.hpp](include/lexer.hpp). Each token retains its original text and starting position. The [syntax tree types](include/ast.hpp) represent literals, grouping, unary and binary operators, expression statements and print statements. The [expression parser](include/parser.hpp) constructs trees for single expressions, including variable references and assignments. The [evaluator](include/interpreter.hpp) supports scalar expressions. Variable access, assignment execution and statement parsing are planned.
+The `nova_core` library exposes `nova::tokenize` through [lexer.hpp](include/lexer.hpp). Each token retains its original text and starting position. The [syntax tree types](include/ast.hpp) represent literals, grouping, unary and binary operators, expression statements and print statements. The [expression parser](include/parser.hpp) constructs trees for single expressions, including variable references and assignments. The [evaluator](include/interpreter.hpp) supports scalar expressions. Use `parseProgram` and `execute` for statements.
 
 [Runtime values](include/value.hpp) hold numbers, strings, booleans or null. For example, `nova::formatValue(nova::Value{42.0})` returns the string `"42"`.
 
@@ -50,6 +50,17 @@ const auto result = nova::evaluate(tree); // 70.0
 
 The root is addition with a multiplication on its right. Syntax errors raise `nova::ParseError` with a line and column.
 
+To execute statements in a C++ program, also include `<iostream>`. Reuse the environment to preserve variables across calls.
+
+```cpp
+nova::Environment globals;
+const auto program = nova::parseProgram(nova::tokenize(
+    "let x = 10; { let x = 20; print(x); } print(x);"));
+nova::execute(program, globals, std::cout);
+```
+
+This prints `20` and then `10` on separate lines.
+
 ## Tests
 
 Run the test suite from the project root.
@@ -58,7 +69,7 @@ Run the test suite from the project root.
 ctest --test-dir build --output-on-failure
 ```
 
-The tests cover token sequences, escape handling, source positions, invalid input, operator precedence, associativity, tree ownership, arithmetic, short-circuit logic, runtime diagnostics, value formatting and the exact startup output.
+The tests cover token sequences, escape handling, source positions, invalid input, operator precedence, associativity, tree ownership, arithmetic, short-circuit logic, variable lifetime, shadowing, scope recovery, runtime diagnostics, value formatting and the exact startup output.
 
 ## Reference
 

@@ -6,7 +6,7 @@ set(CMAKE_CXX_STANDARD_REQUIRED YES)
 set(CMAKE_CXX_EXTENSIONS NO)
 add_compile_options(-Wall -Wextra -Wpedantic)
 
-add_library(nova_core src/lexer.cpp src/value.cpp src/parser.cpp src/interpreter.cpp)
+add_library(nova_core src/lexer.cpp src/value.cpp src/parser.cpp src/interpreter.cpp src/environment.cpp)
 target_include_directories(nova_core PUBLIC include)
 
 add_executable(nova src/main.cpp)
@@ -47,4 +47,12 @@ foreach(example IN ITEMS arithmetic remainder ordering equality strings logic
                          short_circuit type_errors zero overflow positions)
     add_test(NAME evaluation_${example} COMMAND evaluation_tests ${example})
     set_tests_properties(evaluation_${example} PROPERTIES TIMEOUT 5)
+endforeach()
+
+add_executable(statement_tests tests/unit/statement_tests.cpp)
+target_link_libraries(statement_tests PRIVATE nova_core)
+foreach(example IN ITEMS printing reassignment shadowing lifetime parent_scope
+                         undefined duplicate initializer recovery syntax limits)
+    add_test(NAME statements_${example} COMMAND statement_tests ${example})
+    set_tests_properties(statements_${example} PROPERTIES TIMEOUT 5)
 endforeach()
