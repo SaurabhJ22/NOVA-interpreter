@@ -1,0 +1,55 @@
+#pragma once
+
+#include "token.hpp"
+#include "value.hpp"
+
+#include <memory>
+#include <utility>
+#include <variant>
+
+namespace nova {
+
+struct Expr;
+using ExprPtr = std::unique_ptr<Expr>;
+
+struct Literal {
+    Value value;
+    Position start;
+};
+
+struct Grouping {
+    Position openingParen;
+    ExprPtr expression;
+};
+
+struct Unary {
+    Token op;
+    ExprPtr operand;
+};
+
+struct Binary {
+    ExprPtr left;
+    Token op;
+    ExprPtr right;
+};
+
+struct Expr {
+    using Node = std::variant<Literal, Grouping, Unary, Binary>;
+    Node node;
+
+    explicit Expr(Node node) : node(std::move(node)) {}
+};
+
+// A statement owns its expression root directly. Only recursive edges need pointers.
+struct ExpressionStmt {
+    Expr expression;
+};
+
+struct PrintStmt {
+    Position keyword;
+    Expr expression;
+};
+
+using Stmt = std::variant<ExpressionStmt, PrintStmt>;
+
+} // namespace nova

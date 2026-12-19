@@ -2,7 +2,7 @@
 
 ## Current lexer behavior
 
-Only tokenization is available through the C++ library. All execution semantics below remain planned. The CLI prints the startup banner.
+All execution semantics below remain planned. The CLI prints the startup banner.
 
 - Identifiers follow `[A-Za-z_][A-Za-z_0-9]*`. Keywords are case-sensitive whole words. Reserved words are let, print, if, else, while, for, break, continue, fun, return, true, false and null. Library names remain identifiers.
 - Numbers use digits with an optional decimal fraction containing at least one digit after the dot. Signs are separate tokens. Exponents are unsupported. Numeric conversion comes later.
@@ -10,6 +10,19 @@ Only tokenization is available through the C++ library. All execution semantics 
 - All operators and delimiters used below are recognized. Paired operators take priority. A single & or | is an error.
 - Whitespace, // comments through the end of a line and /* comments through the first */ are skipped. Block comments do not nest.
 - Lines and byte columns start at one. Tabs occupy one column. CRLF, CR and LF each count as one line ending. Successful input ends with one End token. The first error stops scanning. Unfinished strings and comments point to their opener, invalid escapes to the backslash.
+
+## Scalar values in the C++ library
+
+The library can construct and format four kinds of values. Formatting adds no trailing newline.
+
+| Type | Display |
+| --- | --- |
+| Null | `null` |
+| Boolean | `true` or `false` |
+| Number | General decimal format with enough precision to recover the stored double. Both signs of zero display as `0`. |
+| String | Decoded text without surrounding quotes. Embedded tabs and newlines are preserved. |
+
+Very large or small numbers can display in scientific notation. This display format is separate from the accepted source syntax.
 
 ## Planned language semantics
 

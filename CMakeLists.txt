@@ -6,7 +6,7 @@ set(CMAKE_CXX_STANDARD_REQUIRED YES)
 set(CMAKE_CXX_EXTENSIONS NO)
 add_compile_options(-Wall -Wextra -Wpedantic)
 
-add_library(nova_core src/lexer.cpp)
+add_library(nova_core src/lexer.cpp src/value.cpp)
 target_include_directories(nova_core PUBLIC include)
 
 add_executable(nova src/main.cpp)
@@ -24,4 +24,11 @@ foreach(example IN ITEMS empty words punctuation operators numbers strings comme
                          unfinished_string unfinished_comment incomplete_operator)
     add_test(NAME lexer_${example} COMMAND lexer_tests ${example})
     set_tests_properties(lexer_${example} PROPERTIES TIMEOUT 5)
+endforeach()
+
+foreach(component IN ITEMS value ast)
+    add_executable(${component}_tests tests/unit/${component}_tests.cpp)
+    target_link_libraries(${component}_tests PRIVATE nova_core)
+    add_test(NAME ${component} COMMAND ${component}_tests)
+    set_tests_properties(${component} PROPERTIES TIMEOUT 5)
 endforeach()

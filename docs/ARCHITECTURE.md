@@ -2,7 +2,7 @@
 
 ## Current components
 
-CMake builds the `nova` executable from [main.cpp](../src/main.cpp). It prints the version banner. The separate `nova_core` library contains the lexer. The [unit tests](../tests/unit/lexer_tests.cpp) call the library directly, so scanning can be tested independently of command-line input.
+CMake builds the `nova` executable from [main.cpp](../src/main.cpp). It prints the version banner. The separate `nova_core` library contains the lexer, syntax tree definitions and scalar values. The unit tests call the library directly, so scanning can be tested independently of command-line input.
 
 ### Tokenization
 
@@ -12,6 +12,16 @@ CMake builds the `nova` executable from [main.cpp](../src/main.cpp). It prints t
 2. Lookahead distinguishes related spellings such as `=` and `==`, or division and the start of a comment.
 3. The scanner copies each lexeme into a token. Strings also retain their decoded contents. These copies let tokens outlive the input buffer.
 4. A successful scan ends with one `End` token. Invalid input raises `LexError` with a position and message. The caller receives no partial stream.
+
+### Syntax tree and ownership
+
+[Expr](../include/ast.hpp) holds one of four node types in a `std::variant`. A literal stores a value and its source position. A grouping stores the opening parenthesis position and one child. Unary and binary nodes keep their operator token, including its source location, and one or two children.
+
+An expression statement or print statement owns the root expression directly. Recursive edges use `std::unique_ptr<Expr>` so each node has a fixed size and each child has one owner. Moving a tree transfers ownership. Destroying the root releases its descendants automatically. The [tree tests](../tests/unit/ast_tests.cpp) construct nodes by hand and inspect them after the source tokens go out of scope.
+
+### Scalar values
+
+[Value](../include/value.hpp) is a variant of `std::monostate` (null), `double`, `std::string` and `bool`. A literal owns its value, including any string storage. [formatValue](../src/value.cpp) uses locale-independent numeric conversion. It returns text without performing terminal I/O.
 
 ## Planned execution pipeline
 
@@ -23,8 +33,8 @@ The recursive-descent parser will group expressions by precedence and build stat
 
 ### Ownership and lifetime
 
-A proposed design gives each syntax node unique ownership of its children. A function retained across interactive submissions could keep its original tree alive through a shared root. This avoids dangling references at the cost of retaining unused nodes.
+A function retained across interactive submissions could keep its original tree alive through a shared root. This avoids dangling references at the cost of retaining unused nodes.
 
-Runtime values could use `std::variant` for scalar values and handles to mutable arrays and functions. Nested environments need an enclosing scope link. A scope guard could restore the previous environment on normal exit, errors and early returns.
+The value variant could later include handles to mutable arrays and functions. Nested environments need an enclosing scope link. A scope guard could restore the previous environment on normal exit, errors and early returns.
 
 Closures can create cycles when a captured environment contains the function itself. Shared ownership alone cannot reclaim these cycles. Session-owned storage with non-owning handles would simplify cleanup at shutdown but could retain objects during long sessions. The runtime ownership model remains open.

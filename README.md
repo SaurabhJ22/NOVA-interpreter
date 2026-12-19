@@ -1,12 +1,14 @@
 # Nova
 
-Nova is a tree-walk interpreter in development for a small, dynamically typed language. The C++17 lexer is available now. The command-line program prints a startup banner. It cannot yet execute `.nova` files or start an interactive session.
+Nova is a tree-walk interpreter in development for a small, dynamically typed language. The C++17 library supports tokenization, syntax tree construction and scalar value formatting. The command-line program prints a startup banner. It cannot yet execute `.nova` files or start an interactive session.
 
 ## Features and architecture
 
 The lexer recognizes identifiers, keywords, decimal numbers, escaped strings, operators and punctuation. It skips line and block comments and reports lexical errors with a line and column.
 
-The `nova_core` library exposes `nova::tokenize` through [lexer.hpp](include/lexer.hpp). Each token retains its original text and starting position. The planned parser will turn these tokens into a syntax tree for the interpreter to evaluate.
+The `nova_core` library exposes `nova::tokenize` through [lexer.hpp](include/lexer.hpp). Each token retains its original text and starting position. The [syntax tree types](include/ast.hpp) represent literals, grouping, unary and binary operators, expression statements and print statements. Trees currently require manual construction in C++. Parsing and evaluation are planned.
+
+[Runtime values](include/value.hpp) hold numbers, strings, booleans or null. For example, `nova::formatValue(nova::Value{42.0})` returns the string `"42"`.
 
 See the [language specification](docs/LANGUAGE_SPEC.md) and [architecture](docs/ARCHITECTURE.md) for details.
 
@@ -41,13 +43,13 @@ The result contains `Let`, `Identifier`, `Equal`, `Number`, `Semicolon` and `End
 
 ## Tests
 
-Run the startup and lexer tests from the project root.
+Run the test suite from the project root.
 
 ```sh
 ctest --test-dir build --output-on-failure
 ```
 
-The tests cover token sequences, escape handling, source positions, invalid input and the exact startup output.
+The tests cover token sequences, escape handling, source positions, invalid input, tree ownership, value formatting and the exact startup output.
 
 ## Reference
 
