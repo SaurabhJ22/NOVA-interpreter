@@ -1,16 +1,27 @@
 cmake_minimum_required(VERSION 3.16)
 project(Nova VERSION 0.1.0 LANGUAGES CXX)
 
+set(CMAKE_CXX_STANDARD 17)
+set(CMAKE_CXX_STANDARD_REQUIRED YES)
+set(CMAKE_CXX_EXTENSIONS NO)
+add_compile_options(-Wall -Wextra -Wpedantic)
+
+add_library(nova_core src/lexer.cpp)
+target_include_directories(nova_core PUBLIC include)
+
 add_executable(nova src/main.cpp)
-set_target_properties(nova PROPERTIES
-    CXX_STANDARD 17
-    CXX_STANDARD_REQUIRED YES
-    CXX_EXTENSIONS NO
-)
-target_compile_options(nova PRIVATE -Wall -Wextra -Wpedantic)
 
 enable_testing()
 add_test(NAME startup COMMAND ${CMAKE_COMMAND}
     "-DNOVA=$<TARGET_FILE:nova>"
     -P "${CMAKE_CURRENT_SOURCE_DIR}/tests/integration/startup.cmake")
 set_tests_properties(startup PROPERTIES TIMEOUT 5)
+
+add_executable(lexer_tests tests/unit/lexer_tests.cpp)
+target_link_libraries(lexer_tests PRIVATE nova_core)
+foreach(example IN ITEMS empty words punctuation operators numbers strings comments
+                         positions declaration invalid_character invalid_escape
+                         unfinished_string unfinished_comment incomplete_operator)
+    add_test(NAME lexer_${example} COMMAND lexer_tests ${example})
+    set_tests_properties(lexer_${example} PROPERTIES TIMEOUT 5)
+endforeach()
