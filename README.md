@@ -1,12 +1,12 @@
 # Nova
 
-Nova is a tree-walk interpreter in development for a small, dynamically typed language. The C++17 library supports tokenization, syntax tree construction and scalar value formatting. The command-line program prints a startup banner. It cannot yet execute `.nova` files or start an interactive session.
+Nova is a tree-walk interpreter in development for a small, dynamically typed language. The C++17 library supports tokenization, expression parsing and scalar value formatting. The command-line program prints a startup banner. It cannot yet execute `.nova` files or start an interactive session.
 
 ## Features and architecture
 
 The lexer recognizes identifiers, keywords, decimal numbers, escaped strings, operators and punctuation. It skips line and block comments and reports lexical errors with a line and column.
 
-The `nova_core` library exposes `nova::tokenize` through [lexer.hpp](include/lexer.hpp). Each token retains its original text and starting position. The [syntax tree types](include/ast.hpp) represent literals, grouping, unary and binary operators, expression statements and print statements. Trees currently require manual construction in C++. Parsing and evaluation are planned.
+The `nova_core` library exposes `nova::tokenize` through [lexer.hpp](include/lexer.hpp). Each token retains its original text and starting position. The [syntax tree types](include/ast.hpp) represent literals, grouping, unary and binary operators, expression statements and print statements. The [expression parser](include/parser.hpp) constructs trees for single expressions, including variable references and assignments. Evaluation and statement parsing are planned.
 
 [Runtime values](include/value.hpp) hold numbers, strings, booleans or null. For example, `nova::formatValue(nova::Value{42.0})` returns the string `"42"`.
 
@@ -41,6 +41,14 @@ const auto tokens = nova::tokenize("let x = 10;");
 
 The result contains `Let`, `Identifier`, `Equal`, `Number`, `Semicolon` and `End` in order.
 
+With `lexer.hpp` and `parser.hpp` included, parse a single expression without a trailing semicolon.
+
+```cpp
+const auto tree = nova::parseExpression(nova::tokenize("10 + 20 * 3"));
+```
+
+The root is addition with a multiplication on its right. Syntax errors raise `nova::ParseError` with a line and column.
+
 ## Tests
 
 Run the test suite from the project root.
@@ -49,7 +57,7 @@ Run the test suite from the project root.
 ctest --test-dir build --output-on-failure
 ```
 
-The tests cover token sequences, escape handling, source positions, invalid input, tree ownership, value formatting and the exact startup output.
+The tests cover token sequences, escape handling, source positions, invalid input, operator precedence, associativity, tree ownership, value formatting and the exact startup output.
 
 ## Reference
 

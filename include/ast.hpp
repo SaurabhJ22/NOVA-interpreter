@@ -33,8 +33,17 @@ struct Binary {
     ExprPtr right;
 };
 
+struct Variable {
+    Token name;
+};
+
+struct Assignment {
+    Token name;
+    ExprPtr value;
+};
+
 struct Expr {
-    using Node = std::variant<Literal, Grouping, Unary, Binary>;
+    using Node = std::variant<Literal, Grouping, Unary, Binary, Variable, Assignment>;
     Node node;
 
     explicit Expr(Node node) : node(std::move(node)) {}

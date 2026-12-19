@@ -5,11 +5,27 @@
 All execution semantics below remain planned. The CLI prints the startup banner.
 
 - Identifiers follow `[A-Za-z_][A-Za-z_0-9]*`. Keywords are case-sensitive whole words. Reserved words are let, print, if, else, while, for, break, continue, fun, return, true, false and null. Library names remain identifiers.
-- Numbers use digits with an optional decimal fraction containing at least one digit after the dot. Signs are separate tokens. Exponents are unsupported. Numeric conversion comes later.
+- Numbers use digits with an optional decimal fraction containing at least one digit after the dot. Signs are separate tokens. Exponents are unsupported. The parser converts number tokens to doubles and rejects out-of-range values.
 - Double-quoted strings occupy one physical line. Supported escapes are `\n`, `\t`, `\r`, `\"` and `\\`.
 - All operators and delimiters used below are recognized. Paired operators take priority. A single & or | is an error.
 - Whitespace, // comments through the end of a line and /* comments through the first */ are skipped. Block comments do not nest.
 - Lines and byte columns start at one. Tabs occupy one column. CRLF, CR and LF each count as one line ending. Successful input ends with one End token. The first error stops scanning. Unfinished strings and comments point to their opener, invalid escapes to the backslash.
+
+## Current expression syntax
+
+The library parses one expression ending at the end of input. Statements and semicolons are outside this entry point. From highest to lowest precedence, the supported forms are
+
+1. Literals, identifiers and parenthesized expressions
+2. Prefix `!` and `-`
+3. `*`, `/` and `%`
+4. `+` and `-`
+5. `<`, `<=`, `>` and `>=`
+6. `==` and `!=`
+7. `&&`
+8. `||`
+9. `=`
+
+Binary operators group to the left except assignment, which groups to the right and requires a bare identifier as its target. The first syntax error stops parsing. To bound stack use, a single expression permits up to 256 active expression calls and 1,024 infix operators including assignments.
 
 ## Scalar values in the C++ library
 

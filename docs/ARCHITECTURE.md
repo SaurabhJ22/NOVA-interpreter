@@ -2,7 +2,7 @@
 
 ## Current components
 
-CMake builds the `nova` executable from [main.cpp](../src/main.cpp). It prints the version banner. The separate `nova_core` library contains the lexer, syntax tree definitions and scalar values. The unit tests call the library directly, so scanning can be tested independently of command-line input.
+CMake builds the `nova` executable from [main.cpp](../src/main.cpp). It prints the version banner. The separate `nova_core` library contains the lexer, expression parser, syntax tree definitions and scalar values. The unit tests call the library directly, so scanning can be tested independently of command-line input.
 
 ### Tokenization
 
@@ -15,9 +15,15 @@ CMake builds the `nova` executable from [main.cpp](../src/main.cpp). It prints t
 
 ### Syntax tree and ownership
 
-[Expr](../include/ast.hpp) holds one of four node types in a `std::variant`. A literal stores a value and its source position. A grouping stores the opening parenthesis position and one child. Unary and binary nodes keep their operator token, including its source location, and one or two children.
+[Expr](../include/ast.hpp) holds one of six node types in a `std::variant`. A variable keeps its name token. Assignment stores the target name and owns the right-hand expression. A literal stores a value and its source position. A grouping stores the opening parenthesis position and one child. Unary and binary nodes keep their operator token, including its source location, and one or two children.
 
 An expression statement or print statement owns the root expression directly. Recursive edges use `std::unique_ptr<Expr>` so each node has a fixed size and each child has one owner. Moving a tree transfers ownership. Destroying the root releases its descendants automatically. The [tree tests](../tests/unit/ast_tests.cpp) construct nodes by hand and inspect them after the source tokens go out of scope.
+
+### Expression parsing
+
+The [recursive-descent parser](../src/parser.cpp) uses precedence climbing. A prefix starts an expression with a literal, identifier, parenthesized expression or unary operator. A loop consumes infix operators at or above the current minimum precedence. For a left-associative operator the right side requires a higher precedence. Assignment allows equal precedence on the right, so `a=b=c` groups as `a=(b=c)`.
+
+The parser borrows the token sequence during a call. The returned tree owns its data. Errors unwind partially built trees through their owning pointers.
 
 ### Scalar values
 
@@ -29,7 +35,7 @@ An expression statement or print statement owns the root expression directly. Re
 Source → Lexer → Tokens → Parser → Syntax tree → Resolver → Interpreter → Output
 ```
 
-The recursive-descent parser will group expressions by precedence and build statement nodes for declarations, blocks and control flow. The resolver will associate names with lexical scopes and check where loop control and returns are valid. The interpreter will evaluate nodes directly, using environments to store bindings and callable objects for user functions and built-ins.
+The parser will also build statement nodes for declarations, blocks and control flow. The resolver will associate names with lexical scopes and check where loop control and returns are valid. The interpreter will evaluate nodes directly, using environments to store bindings and callable objects for user functions and built-ins.
 
 ### Ownership and lifetime
 

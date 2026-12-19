@@ -1,0 +1,18 @@
+#pragma once
+
+#include "ast.hpp"
+#include <stdexcept>
+#include <vector>
+
+namespace nova {
+
+class ParseError : public std::runtime_error {
+public:
+    ParseError(Position position, const std::string& message);
+    Position position;
+};
+
+// Consume exactly one expression followed by the lexer's End token.
+Expr parseExpression(const std::vector<Token>& tokens);
+
+} // namespace nova

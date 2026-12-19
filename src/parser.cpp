@@ -1,0 +1,126 @@
+#include "parser.hpp"
+#include <charconv>
+
+namespace nova {
+
+ParseError::ParseError(Position position, const std::string& message)
+    : std::runtime_error("Syntax error at " + std::to_string(position.line) + ":" +
+                         std::to_string(position.column) + ": " + message),
+      position(position) {}
+
+namespace {
+using T = TokenType;
+
+int precedence(T type) {
+    switch (type) {
+        case T::Equal: return 1;
+        case T::Or: return 2;
+        case T::And: return 3;
+        case T::EqualEqual: case T::BangEqual: return 4;
+        case T::Less: case T::LessEqual: case T::Greater: case T::GreaterEqual: return 5;
+        case T::Plus: case T::Minus: return 6;
+        case T::Star: case T::Slash: case T::Percent: return 7;
+        default: return 0;
+    }
+}
+
+double number(const Token& token) {
+    double value = 0;
+    const char* begin = token.lexeme.data();
+    const char* end = begin + token.lexeme.size();
+    const auto result = std::from_chars(begin, end, value, std::chars_format::fixed);
+    if (result.ec == std::errc::result_out_of_range) {
+        throw ParseError(token.start, "Number outside supported range.");
+    }
+    if (result.ec != std::errc{} || result.ptr != end) {
+        throw ParseError(token.start, "Invalid number.");
+    }
+    return value;
+}
+
+class Parser {
+public:
+    explicit Parser(const std::vector<Token>& tokens) : tokens(tokens) {}
+
+    Expr parse() {
+        if (tokens.empty() || tokens.back().type != T::End) {
+            throw ParseError(tokens.empty() ? Position{} : tokens.back().start,
+                             "Missing end token.");
+        }
+        auto root = expression(1, 0);
+        if (current != tokens.size() - 1) {
+            throw ParseError(peek().start, "Unexpected token after expression.");
+        }
+        return std::move(*root);
+    }
+
+private:
+    const std::vector<Token>& tokens;
+    std::size_t current = 0;
+    unsigned operators = 0;
+
+    const Token& peek() const { return tokens[current]; }
+    ExprPtr expression(int minimum, unsigned depth);
+    ExprPtr prefix(unsigned depth);
+};
+
+ExprPtr Parser::expression(int minimum, unsigned depth) {
+    if (depth >= 256) {
+        throw ParseError(peek().start, "Expression nesting limit exceeded.");
+    }
+    auto left = prefix(depth);
+    while (precedence(peek().type) >= minimum) {
+        const Token& op = tokens[current++];
+        // A long left-associative chain also needs stack space during tree destruction.
+        if (++operators > 1024) {
+            throw ParseError(op.start, "Operator limit exceeded.");
+        }
+        const int level = precedence(op.type);
+        if (op.type == T::Equal) {
+            const auto* variable = std::get_if<Variable>(&left->node);
+            if (!variable) throw ParseError(op.start, "Invalid assignment target.");
+            // Equal precedence on the right lets a = b = c assign b first.
+            auto right = expression(level, depth + 1);
+            left = std::make_unique<Expr>(Assignment{variable->name, std::move(right)});
+        } else {
+            auto right = expression(level + 1, depth + 1);
+            left = std::make_unique<Expr>(Binary{std::move(left), op, std::move(right)});
+        }
+    }
+    return left;
+}
+
+ExprPtr Parser::prefix(unsigned depth) {
+    const Token& token = tokens[current++];
+    switch (token.type) {
+        case T::Minus: case T::Bang:
+            return std::make_unique<Expr>(Unary{token, expression(8, depth + 1)});
+        case T::LeftParen: {
+            auto inner = expression(1, depth + 1);
+            if (peek().type != T::RightParen) {
+                throw ParseError(peek().start, "Expected ')' after expression.");
+            }
+            ++current;
+            return std::make_unique<Expr>(Grouping{token.start, std::move(inner)});
+        }
+        case T::Identifier:
+            return std::make_unique<Expr>(Variable{token});
+        case T::Number:
+            return std::make_unique<Expr>(Literal{number(token), token.start});
+        case T::String:
+            return std::make_unique<Expr>(Literal{token.stringValue, token.start});
+        case T::True: case T::False:
+            return std::make_unique<Expr>(Literal{token.type == T::True, token.start});
+        case T::Null:
+            return std::make_unique<Expr>(Literal{Value{}, token.start});
+        default:
+            throw ParseError(token.start, "Expected expression.");
+    }
+}
+} // namespace
+
+Expr parseExpression(const std::vector<Token>& tokens) {
+    return Parser(tokens).parse();
+}
+
+} // namespace nova
