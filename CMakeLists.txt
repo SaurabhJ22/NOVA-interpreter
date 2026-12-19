@@ -6,7 +6,7 @@ set(CMAKE_CXX_STANDARD_REQUIRED YES)
 set(CMAKE_CXX_EXTENSIONS NO)
 add_compile_options(-Wall -Wextra -Wpedantic)
 
-add_library(nova_core src/lexer.cpp src/value.cpp src/parser.cpp)
+add_library(nova_core src/lexer.cpp src/value.cpp src/parser.cpp src/interpreter.cpp)
 target_include_directories(nova_core PUBLIC include)
 
 add_executable(nova src/main.cpp)
@@ -39,4 +39,12 @@ foreach(example IN ITEMS arithmetic grouping unary logical comparison assignment
                          literals malformed targets positions limits)
     add_test(NAME parser_${example} COMMAND parser_tests ${example})
     set_tests_properties(parser_${example} PROPERTIES TIMEOUT 5)
+endforeach()
+
+add_executable(evaluation_tests tests/unit/evaluation_tests.cpp)
+target_link_libraries(evaluation_tests PRIVATE nova_core)
+foreach(example IN ITEMS arithmetic remainder ordering equality strings logic
+                         short_circuit type_errors zero overflow positions)
+    add_test(NAME evaluation_${example} COMMAND evaluation_tests ${example})
+    set_tests_properties(evaluation_${example} PROPERTIES TIMEOUT 5)
 endforeach()

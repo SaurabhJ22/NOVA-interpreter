@@ -2,7 +2,7 @@
 
 ## Current lexer behavior
 
-All execution semantics below remain planned. The CLI prints the startup banner.
+The C++ library evaluates single scalar expressions. The CLI prints the startup banner.
 
 - Identifiers follow `[A-Za-z_][A-Za-z_0-9]*`. Keywords are case-sensitive whole words. Reserved words are let, print, if, else, while, for, break, continue, fun, return, true, false and null. Library names remain identifiers.
 - Numbers use digits with an optional decimal fraction containing at least one digit after the dot. Signs are separate tokens. Exponents are unsupported. The parser converts number tokens to doubles and rejects out-of-range values.
@@ -40,9 +40,17 @@ The library can construct and format four kinds of values. Formatting adds no tr
 
 Very large or small numbers can display in scientific notation. This display format is separate from the accepted source syntax.
 
+## Expression evaluation
+
+- Unary minus, subtraction, multiplication, division and remainder require numbers. Addition accepts two numbers or joins two strings. No implicit conversions occur.
+- Division uses floating-point arithmetic. Remainder uses a quotient truncated toward zero, so `-5.5 % 2` yields `-1.5`. Division and remainder reject either sign of zero as the divisor. Non-finite arithmetic results raise an overflow error.
+- Ordering requires numbers. Equality compares values of the same type exactly. Different types compare unequal, and null equals null.
+- Logical operators require booleans. Evaluation proceeds left to right. A false left operand of `&&` or a true left operand of `||` skips the right operand entirely.
+- Runtime errors include the offending operator location. Variable reads and assignments currently raise errors at the name when evaluated.
+
 ## Planned language semantics
 
-The examples below illustrate the proposed syntax. Evaluation and execution are still in development.
+The examples below illustrate the proposed syntax. Statement execution is still in development.
 
 ### Variables
 
@@ -61,53 +69,9 @@ Support reassignment and variable shadowing.
 
 Report undefined variables and duplicate declarations within the same scope.
 
-### Runtime Data Types
+### Additional runtime types
 
-Nova should support:
-
-- Numbers.
-- Strings.
-- Booleans.
-- Null.
-- Arrays.
-- Callable values, including user-defined functions and built-in functions.
-
-### Arithmetic Operators
-
-    +
-    -
-    *
-    /
-    %
-
-Support unary negation.
-
-Support string concatenation using + for two strings.
-
-Report invalid operand types.
-
-Report division and modulo by zero.
-
-### Comparison Operators
-
-    ==
-    !=
-    <
-    <=
-    >
-    >=
-
-Ordering comparisons are numeric. Equality rules for arrays and functions remain open.
-
-### Logical Operators
-
-    &&
-    ||
-    !
-
-Support short-circuit evaluation.
-
-Require boolean operands for logical operations and boolean conditions for control-flow statements.
+Arrays and callable values are planned. Their equality rules remain open. Control-flow conditions will require booleans.
 
 ### Operator Precedence
 

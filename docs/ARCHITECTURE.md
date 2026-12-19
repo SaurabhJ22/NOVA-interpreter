@@ -2,7 +2,7 @@
 
 ## Current components
 
-CMake builds the `nova` executable from [main.cpp](../src/main.cpp). It prints the version banner. The separate `nova_core` library contains the lexer, expression parser, syntax tree definitions and scalar values. The unit tests call the library directly, so scanning can be tested independently of command-line input.
+CMake builds the `nova` executable from [main.cpp](../src/main.cpp). It prints the version banner. The separate `nova_core` library contains the lexer, expression parser, syntax tree definitions, scalar values and evaluator. The unit tests call the library directly, so scanning can be tested independently of command-line input.
 
 ### Tokenization
 
@@ -29,13 +29,17 @@ The parser borrows the token sequence during a call. The returned tree owns its 
 
 [Value](../include/value.hpp) is a variant of `std::monostate` (null), `double`, `std::string` and `bool`. A literal owns its value, including any string storage. [formatValue](../src/value.cpp) uses locale-independent numeric conversion. It returns text without performing terminal I/O.
 
+### Tree-walk evaluation
+
+[The evaluator](../src/interpreter.cpp) recursively visits an expression and returns a Value. Literals supply values directly. Grouping delegates to the enclosed expression. Unary operators check one operand. Binary operators evaluate the left operand first so logical operators can skip the right subtree. RuntimeError carries the failing source position. The library leaves display and recovery to the caller.
+
 ## Planned execution pipeline
 
 ```text
 Source → Lexer → Tokens → Parser → Syntax tree → Resolver → Interpreter → Output
 ```
 
-The parser will also build statement nodes for declarations, blocks and control flow. The resolver will associate names with lexical scopes and check where loop control and returns are valid. The interpreter will evaluate nodes directly, using environments to store bindings and callable objects for user functions and built-ins.
+The parser will also build statement nodes for declarations, blocks and control flow. The resolver will associate names with lexical scopes and check where loop control and returns are valid. The interpreter will extend expression evaluation with environments to store bindings and callable objects for user functions and built-ins.
 
 ### Ownership and lifetime
 
