@@ -1,14 +1,19 @@
 # Nova language specification
 
-Status after M01 — All syntax, examples and library functions below are planned. The executable only prints its startup banner. M02–09 cover the core language. M10–14 add advanced features. Update each section as tests establish behavior.
+## Current lexer behavior
 
-## 6. Nova Language Specification
+Only tokenization is available through the C++ library. All execution semantics below remain planned. The CLI prints the startup banner.
 
-The following specification is our proposed language design.
+- Identifiers follow `[A-Za-z_][A-Za-z_0-9]*`. Keywords are case-sensitive whole words. Reserved words are let, print, if, else, while, for, break, continue, fun, return, true, false and null. Library names remain identifiers.
+- Numbers use digits with an optional decimal fraction containing at least one digit after the dot. Signs are separate tokens. Exponents are unsupported. Numeric conversion comes later.
+- Double-quoted strings occupy one physical line. Supported escapes are `\n`, `\t`, `\r`, `\"` and `\\`.
+- All operators and delimiters used below are recognized. Paired operators take priority. A single & or | is an error.
+- Whitespace, // comments through the end of a line and /* comments through the first */ are skipped. Block comments do not nest.
+- Lines and byte columns start at one. Tabs occupy one column. CRLF, CR and LF each count as one line ending. Successful input ends with one End token. The first error stops scanning. Unfinished strings and comments point to their opener, invalid escapes to the backslash.
 
-Maintain an accurate LANGUAGE_SPEC.md document throughout development.
+## Planned language semantics
 
-Clearly distinguish planned features from implemented features.
+The examples below illustrate the proposed syntax. Evaluation and execution are still in development.
 
 ### Variables
 
@@ -38,12 +43,6 @@ Nova should support:
 - Arrays.
 - Callable values, including user-defined functions and built-in functions.
 
-Use appropriate C++17 representations.
-
-Consider std::variant for runtime values and smart pointers for recursive or shared objects.
-
-Explain the representation and ownership strategy.
-
 ### Arithmetic Operators
 
     +
@@ -69,11 +68,7 @@ Report division and modulo by zero.
     >
     >=
 
-Define consistent equality semantics for all supported runtime types.
-
-Initially restrict ordering comparisons to numbers.
-
-Document the equality behavior of arrays and functions.
+Ordering comparisons are numeric. Equality rules for arrays and functions remain open.
 
 ### Logical Operators
 
@@ -141,7 +136,7 @@ Support nested conditions and else-if chains.
         print(i);
     }
 
-Define the scope of variables declared in the initializer.
+The scope of initializer variables remains an open design question.
 
 Ensure continue executes the increment expression before the next condition check.
 
@@ -248,7 +243,7 @@ Validate array indexes.
 
 Reject negative, fractional, non-numeric and out-of-bounds indexes.
 
-Handle nested and cyclic array structures safely when formatting values. If cyclic references are unsupported, detect or explicitly restrict them and document the behavior.
+Array formatting must handle cycles safely. Whether cyclic arrays are permitted remains open.
 
 ### User-Defined Functions
 
@@ -301,7 +296,7 @@ Expected output:
 
     120
 
-Also test recursive Fibonacci and mutually recursive functions where supported by the documented declaration rules.
+Mutual recursion depends on the final declaration rules.
 
 Implement a reasonable call-depth limit to prevent uncontrolled native stack exhaustion.
 
@@ -338,17 +333,7 @@ Ensure separate closure instances maintain independent captured state.
 
 Ensure captured variables remain available after their defining function returns.
 
-Implement correct lexical variable resolution rather than accidental dynamic scoping.
-
-Consider a dedicated resolver or another well-explained lexical binding strategy.
-
-Carefully design ownership of environments, functions and arrays.
-
-Do not assume shared_ptr automatically solves all lifetime problems. Shared ownership can create reference cycles.
-
-Avoid dangling references and uncontrolled ownership cycles wherever practical.
-
-Document remaining memory-management limitations without introducing a full garbage collector.
+Names bind to declarations in the defining lexical scope. See the [architecture](ARCHITECTURE.md) for lifetime considerations.
 
 ### User Input
 
@@ -396,8 +381,4 @@ Input:
 
     input(prompt)
 
-Choose clear behavior for argument counts, argument types, invalid conversions and mathematical domain errors.
-
-Document and test every implemented built-in function.
-
-Do not add excessive standard library functions merely to increase the feature count.
+Argument counts, conversions, type errors and mathematical domain errors will be specified as each function becomes available.

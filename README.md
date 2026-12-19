@@ -1,19 +1,29 @@
 # Nova
 
-Nova is a C++17 learning project to build a tree-walk interpreter for `.nova` programs from scratch. Version 0.1.0-dev only displays a banner. File execution and the interactive prompt are planned for milestone 08.
+Nova is a tree-walk interpreter in development for a small, dynamically typed language. The C++17 lexer is available now. The command-line program prints a startup banner. It cannot yet execute `.nova` files or start an interactive session.
 
-## Build and check
+## Features and architecture
 
-From the project root in Ubuntu WSL with GCC, CMake, Make and CTest (tested with GCC 15.2.0 and CMake 4.2.3), run
+The lexer recognizes identifiers, keywords, decimal numbers, escaped strings, operators and punctuation. It skips line and block comments and reports lexical errors with a line and column.
+
+The `nova_core` library exposes `nova::tokenize` through [lexer.hpp](include/lexer.hpp). Each token retains its original text and starting position. The planned parser will turn these tokens into a syntax tree for the interpreter to evaluate.
+
+See the [language specification](docs/LANGUAGE_SPEC.md) and [architecture](docs/ARCHITECTURE.md) for details.
+
+## Build
+
+Use a C++17 compiler, CMake and a build tool such as Make. The commands below were tested in Ubuntu WSL with GCC 15.2.0 and CMake 4.2.3. No external lexer library or system-wide installation is required.
+
+From the project root, run
 
 ```sh
 cmake -S . -B build
 cmake --build build
-./build/nova
-ctest --test-dir build --output-on-failure
 ```
 
-Expected output from Nova
+## Usage
+
+Run `./build/nova` to check the executable.
 
 ```text
 Nova Programming Language
@@ -21,12 +31,24 @@ Version 0.1.0-dev
 Interpreter under development.
 ```
 
-The startup test checks the output and exit status. Generated files stay in `build/`. Source lives in `src/`, future headers in `include/`, demonstrations in `examples/` and checks in `tests/` (unit, integration and sample programs).
+To use the lexer in a C++ target linked to `nova_core`, include `lexer.hpp` and call
 
-## Project guide
+```cpp
+const auto tokens = nova::tokenize("let x = 10;");
+```
 
-- [Progress](docs/PROGRESS.md) and [roadmap](docs/PROJECT_PLAN.md)
-- [Language](docs/LANGUAGE_SPEC.md) and [architecture](docs/ARCHITECTURE.md)
-- [Learning notes](docs/LEARNING_NOTES.md) and [manual Git workflow](docs/GIT_GUIDE.md)
+The result contains `Let`, `Identifier`, `Equal`, `Number`, `Semicolon` and `End` in order.
 
-The conceptual reference is Robert Nystrom’s [Crafting Interpreters](https://craftinginterpreters.com/), chapters 1–11.
+## Tests
+
+Run the startup and lexer tests from the project root.
+
+```sh
+ctest --test-dir build --output-on-failure
+```
+
+The tests cover token sequences, escape handling, source positions, invalid input and the exact startup output.
+
+## Reference
+
+Robert Nystrom’s [Crafting Interpreters](https://craftinginterpreters.com/), chapters 1–11, is the conceptual reference for Nova’s design.

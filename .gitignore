@@ -1,10 +1,18 @@
 /build/
 /cmake-build-*/
-/.vscode/
-/.codex/
-/.agents/
+# Local editor and workspace settings
+/.*/
+!/.github/
 /.aws/
 .env
 .env.*
 *.pem
 *.key
+
+# Local development records
+/AGENTS.md
+/.private/
+/docs/PROJECT_PLAN.md
+/docs/PROGRESS.md
+/docs/LEARNING_NOTES.md
+/docs/GIT_GUIDE.md

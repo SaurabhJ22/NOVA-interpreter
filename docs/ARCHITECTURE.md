@@ -1,144 +1,30 @@
 # Nova architecture
 
-Currently CMake builds src/main.cpp into nova. A separate CTest script runs it as a user would. Everything below is planned.
+## Current components
 
-## 7. Interpreter Architecture
+CMake builds the `nova` executable from [main.cpp](../src/main.cpp). It prints the version banner. The separate `nova_core` library contains the lexer. The [unit tests](../tests/unit/lexer_tests.cpp) call the library directly, so scanning can be tested independently of command-line input.
 
-Implement a tree-walk interpreter.
+### Tokenization
 
-Execution pipeline:
+[The lexer](../src/lexer.cpp) accepts a borrowed `std::string_view`. Each call to `nova::tokenize` starts with a fresh cursor and a vector of [tokens](../include/token.hpp).
 
-    Nova source code
-          |
-          v
-        Lexer
-          |
-          v
-        Tokens
-          |
-          v
-        Parser
-          |
-          v
-    Abstract Syntax Tree
-          |
-          v
-    Lexical Resolver
-          |
-          v
-      Interpreter
-          |
-          +--> Environment
-          +--> Runtime Values
-          +--> Callable Objects
-          +--> Standard Library
-          |
-          v
-        Output
+1. The scanner records the start of the next token. Advancing the cursor updates line and column counters in one place.
+2. Lookahead distinguishes related spellings such as `=` and `==`, or division and the start of a comment.
+3. The scanner copies each lexeme into a token. Strings also retain their decoded contents. These copies let tokens outlive the input buffer.
+4. A successful scan ends with one `End` token. Invalid input raises `LexError` with a position and message. The caller receives no partial stream.
 
-The resolver can be introduced when needed for functions and closures.
+## Planned execution pipeline
 
-### Lexer Responsibilities
+```text
+Source → Lexer → Tokens → Parser → Syntax tree → Resolver → Interpreter → Output
+```
 
-- Read source code.
-- Identify keywords.
-- Identify identifiers.
-- Identify literals.
-- Identify operators and punctuation.
-- Handle whitespace and comments.
-- Track line and column positions.
-- Generate an end-of-file token.
-- Report lexical errors.
+The recursive-descent parser will group expressions by precedence and build statement nodes for declarations, blocks and control flow. The resolver will associate names with lexical scopes and check where loop control and returns are valid. The interpreter will evaluate nodes directly, using environments to store bindings and callable objects for user functions and built-ins.
 
-### Parser Responsibilities
+### Ownership and lifetime
 
-- Consume tokens.
-- Use recursive-descent parsing.
-- Respect precedence and associativity.
-- Construct expression and statement AST nodes.
-- Parse declarations, control flow, arrays and functions.
-- Detect malformed syntax.
-- Provide useful syntax errors.
+A proposed design gives each syntax node unique ownership of its children. A function retained across interactive submissions could keep its original tree alive through a shared root. This avoids dangling references at the cost of retaining unused nodes.
 
-### AST Responsibilities
+Runtime values could use `std::variant` for scalar values and handles to mutable arrays and functions. Nested environments need an enclosing scope link. A scope guard could restore the previous environment on normal exit, errors and early returns.
 
-Represent expressions and statements clearly.
-
-Possible expression nodes:
-
-- Literal.
-- Unary.
-- Binary.
-- Grouping.
-- Variable.
-- Assignment.
-- Logical.
-- Array literal.
-- Array indexing.
-- Indexed assignment.
-- Function call.
-
-Possible statement nodes:
-
-- Expression statement.
-- Print statement.
-- Variable declaration.
-- Block statement.
-- If statement.
-- While statement.
-- For statement.
-- Break statement.
-- Continue statement.
-- Function declaration.
-- Return statement.
-
-Choose a consistent AST ownership strategy.
-
-Ensure function bodies and other AST nodes remain valid for functions and closures retained across REPL submissions.
-
-### Interpreter Responsibilities
-
-- Evaluate expressions.
-- Execute statements.
-- Perform runtime type checks.
-- Manage control flow.
-- Handle arrays.
-- Execute functions.
-- Support recursion and closures.
-- Call built-in functions.
-- Interact with environments.
-- Report runtime errors.
-
-### Environment Responsibilities
-
-- Define variables.
-- Retrieve variables.
-- Reassign variables.
-- Store runtime values.
-- Manage nested scopes.
-- Support lexical variable resolution.
-- Preserve captured variables for closures.
-
-### Resolver Responsibilities
-
-When introduced:
-
-- Track lexical scopes.
-- Resolve variable references.
-- Detect invalid local declarations.
-- Track function contexts.
-- Track loop contexts.
-- Validate return, break and continue usage.
-- Prevent incorrect variable binding in closures.
-
-Use the simplest reliable implementation that satisfies the requirements.
-
-### Proposed design decisions
-
-Tree walking makes each execution step easy to trace. Each parser function handles one precedence level. Introduce a reusable C++ library target when unit tests need to call interpreter components directly.
-
-Prefer unique ownership of child nodes. Retain a shared immutable syntax tree per submission while functions still reference its bodies and resolution data. This can keep unused nodes alive longer, but prevents a later REPL call from reading destroyed code.
-
-Plan a std::variant for null, double, bool, string and handles to arrays and callables. Arrays share identity so edits through an alias remain visible. Use a map per scope with an enclosing scope link. Resolve names to their lexical scope before execution. Save and restore the active scope with an RAII guard even when execution exits early.
-
-Closures need live bindings after a call ends. A function stored in its own captured environment can form an ownership cycle. Evaluate session-owned storage with non-owning handles for cyclic objects before M11–13. It simplifies cleanup at exit but may retain memory during long sessions. Test lifetime, recursion, cyclic formatting and independent counters before finalizing this choice.
+Closures can create cycles when a captured environment contains the function itself. Shared ownership alone cannot reclaim these cycles. Session-owned storage with non-owning handles would simplify cleanup at shutdown but could retain objects during long sessions. The runtime ownership model remains open.
