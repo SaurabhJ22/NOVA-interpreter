@@ -50,7 +50,7 @@ Very large or small numbers can display in scientific notation. This display for
 
 ## Statements and scopes
 
-A program contains zero or more statements. Declarations, expression statements and print statements end in semicolons. A block encloses statements in braces and needs no semicolon. Blocks nest up to 128 levels. Syntax errors prevent the entire program from running. Runtime errors stop execution and preserve earlier effects.
+A program contains zero or more statements. Declarations, expression statements and print statements end in semicolons. A block encloses statements in braces and needs no semicolon. Blocks, conditionals and loops share a nesting limit of 128 levels. Syntax errors prevent the entire program from running. Runtime errors stop execution and preserve earlier effects.
 
 ### Variables
 
@@ -89,11 +89,34 @@ Expected output:
 
 A block's local names disappear on exit, including after an error. Assignments to outer names persist.
 
+### Conditional Statements
+
+    let age = 18;
+
+    if (age >= 18) {
+        print("Adult");
+    } else {
+        print("Minor");
+    }
+
+Conditions must be parenthesized and evaluate to a boolean. Only the selected branch runs. An optional else binds to the nearest unmatched if, allowing else-if chains. A branch or loop body can be a block or a single statement. Declarations in a body require braces.
+
+### While Loops
+
+    let i = 0;
+
+    while (i < 5) {
+        print(i);
+        i = i + 1;
+    }
+
+The condition is checked before each iteration, including the first. Each execution of a braced body creates a fresh scope. A non-boolean condition raises a runtime error at the controlling keyword.
+
 ## Planned language extensions
 
 ### Additional runtime types
 
-Arrays and callable values are planned. Their equality rules remain open. Control-flow conditions will require booleans.
+Arrays and callable values are planned. Their equality rules remain open.
 
 ### Operator Precedence
 
@@ -114,27 +137,6 @@ Assignment must be right-associative.
 Ordinary binary arithmetic operators must be left-associative.
 
 Reject invalid assignment targets.
-
-### Conditional Statements
-
-    let age = 18;
-
-    if (age >= 18) {
-        print("Adult");
-    } else {
-        print("Minor");
-    }
-
-Support nested conditions and else-if chains.
-
-### While Loops
-
-    let i = 0;
-
-    while (i < 5) {
-        print(i);
-        i = i + 1;
-    }
 
 ### For Loops
 

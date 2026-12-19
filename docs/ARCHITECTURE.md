@@ -39,13 +39,17 @@ The parser builds a complete vector of statements before execution begins. Each 
 
 An [environment](../include/environment.hpp) stores bindings in a hash map. Each block creates a local environment with a non-owning pointer to the enclosing scope. The caller remains alive throughout the block. Lookup walks outward to the nearest binding for both reads and writes. Passing the current environment by reference keeps the caller's scope intact when an exception unwinds a block. This lifetime model will need extension for escaping closures.
 
+### Control flow
+
+Conditional and loop nodes own a condition expression and their nested statements. The parser completes the inner statement before checking for an optional else branch. The interpreter evaluates only the selected branch and checks each while condition again after its body completes. Iterations reuse the same syntax tree. A braced loop body creates a new local environment on each pass.
+
 ## Planned execution pipeline
 
 ```text
 Source → Lexer → Tokens → Parser → Syntax tree → Resolver → Interpreter → Output
 ```
 
-The parser will also build statement nodes for control flow. The resolver will associate names with lexical scopes and check where loop control and returns are valid. The interpreter will extend expression evaluation with callable objects for user functions and built-ins.
+The resolver will associate names with lexical scopes and check where loop control and returns are valid. The interpreter will extend expression evaluation with callable objects for user functions and built-ins.
 
 ### Ownership and lifetime
 

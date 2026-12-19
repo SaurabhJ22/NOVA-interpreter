@@ -75,13 +75,43 @@ private:
     }
 
     Stmt statement(unsigned depth);
+    Stmt body(unsigned depth);
     ExprPtr expression(int minimum, unsigned depth);
     ExprPtr prefix(unsigned depth);
 };
 
+Stmt Parser::body(unsigned depth) {
+    if (peek().type == T::Let) {
+        throw ParseError(peek().start, "Enclose a declaration in a block.");
+    }
+    return statement(depth + 1);
+}
+
 Stmt Parser::statement(unsigned depth) {
-    if (peek().type == T::LeftBrace) {
-        if (depth >= 128) throw ParseError(peek().start, "Block nesting limit exceeded.");
+    operators = 0;
+    const auto type = peek().type;
+    if (depth >= 128 && (type == T::LeftBrace || type == T::If || type == T::While)) {
+        throw ParseError(peek().start, "Statement nesting limit exceeded.");
+    }
+    if (type == T::If || type == T::While) {
+        const Token& keyword = tokens[current++];
+        consume(T::LeftParen, "Expected '(' before condition.");
+        auto condition = expression(1, 0);
+        consume(T::RightParen, "Expected ')' after condition.");
+        auto branch = body(depth);
+        if (type == T::While) {
+            return std::make_unique<WhileStmt>(WhileStmt{
+                keyword, std::move(*condition), std::move(branch)});
+        }
+        std::optional<Stmt> alternative;
+        if (peek().type == T::Else) {
+            ++current;
+            alternative = body(depth);
+        }
+        return std::make_unique<IfStmt>(IfStmt{
+            keyword, std::move(*condition), std::move(branch), std::move(alternative)});
+    }
+    if (type == T::LeftBrace) {
         ++current;
         auto block = std::make_unique<Block>();
         while (peek().type != T::RightBrace && peek().type != T::End) {
@@ -91,7 +121,6 @@ Stmt Parser::statement(unsigned depth) {
         return block;
     }
 
-    operators = 0;
     if (peek().type == T::Let) {
         ++current;
         const Token& name = consume(T::Identifier, "Expected variable name.");

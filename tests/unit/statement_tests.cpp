@@ -1,6 +1,7 @@
 #include "interpreter.hpp"
 #include "lexer.hpp"
 #include "parser.hpp"
+#include <fstream>
 #include <iostream>
 #include <sstream>
 
@@ -30,7 +31,38 @@ void reject(Environment& scope, std::string_view source, std::string_view reason
 
 void run(std::string_view test) {
     Environment scope;
-    if (test == "printing") {
+    if (test == "branches") {
+        expect(scope, "if(false) print(1/0); if(true) print(1); else print(1/0);", "1\n");
+        expect(scope, "if(false) {} else if(2>1) {print(2);} else print(3);", "2\n");
+    } else if (test == "nested_if") {
+        expect(scope, "if(true) if(false) print(1); else print(2);", "2\n");
+        expect(scope, "if(false) {if(true) print(1);} else {print(3);}", "3\n");
+    } else if (test == "loop") {
+        expect(scope, "while(false) print(1/0); let i=0; while(i<3) i=i+1; print(i);", "3\n");
+        expect(scope, "while(i>0){let x=i; i=i-1; print(x);}", "3\n2\n1\n");
+        reject<RuntimeError>(scope, "print(x);", "Undefined", 7);
+    } else if (test == "nested_loops") {
+        expect(scope, R"(
+            let i=0;
+            while(i<2) {
+                let j=0;
+                while(j<3) {
+                    if(j!=1) print(i*10+j);
+                    j=j+1;
+                }
+                i=i+1;
+            })", "0\n2\n10\n12\n");
+    } else if (test == "conditions") {
+        reject<RuntimeError>(scope, "  if(1) {}", "boolean condition", 3);
+        reject<RuntimeError>(scope, "\nwhile(null) {}", "boolean condition", 1, 2);
+        reject<RuntimeError>(scope, "let b=true; while(b) b=0;", "boolean condition", 13);
+    } else if (test == "malformed") {
+        reject<ParseError>(scope, "if true {}", "Expected '('", 4);
+        reject<ParseError>(scope, "while(true {}", "Expected ')'", 12);
+        reject<ParseError>(scope, "else {}", "Expected expression", 1);
+        reject<ParseError>(scope, "if(true) let x=1;", "block", 10);
+        reject<ParseError>(scope, "if(true) {} else", "Expected expression", 17);
+    } else if (test == "printing") {
         expect(scope, "/* empty */ {}", "");
         expect(scope, R"(2+3; print("Nova"); print(null); print(2<3); print(1+2*3);)",
                "Nova\nnull\ntrue\n7\n");
@@ -78,9 +110,24 @@ void run(std::string_view test) {
 } // namespace
 
 int main(int argc, char** argv) {
-    if (argc != 2) return 2;
     try {
-        run(argv[1]);
+        if (argc == 3 && std::string_view(argv[1]) == "fibonacci") {
+            std::ifstream file(argv[2]);
+            if (!file) throw std::runtime_error("Cannot open Fibonacci example");
+            std::ostringstream source;
+            source << file.rdbuf();
+            Environment scope;
+            std::ostringstream output;
+            execute(parseProgram(tokenize(source.str())), scope, output);
+            std::cout << output.str();
+            if (output.str() != "0\n1\n1\n2\n3\n5\n8\n13\n21\n34\n") {
+                throw std::runtime_error("Unexpected Fibonacci output");
+            }
+        } else if (argc == 2) {
+            run(argv[1]);
+        } else {
+            return 2;
+        }
     } catch (const std::exception& error) {
         std::cerr << error.what() << '\n';
         return 1;

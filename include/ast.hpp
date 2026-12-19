@@ -4,6 +4,7 @@
 #include "value.hpp"
 
 #include <memory>
+#include <optional>
 #include <utility>
 #include <variant>
 #include <vector>
@@ -66,11 +67,27 @@ struct LetStmt {
 };
 
 struct Block;
-using Stmt = std::variant<ExpressionStmt, PrintStmt, LetStmt, std::unique_ptr<Block>>;
+struct IfStmt;
+struct WhileStmt;
+using Stmt = std::variant<ExpressionStmt, PrintStmt, LetStmt, std::unique_ptr<Block>,
+                          std::unique_ptr<IfStmt>, std::unique_ptr<WhileStmt>>;
 using Program = std::vector<Stmt>;
 
 struct Block {
     Program statements;
+};
+
+struct IfStmt {
+    Token keyword;
+    Expr condition;
+    Stmt thenBranch;
+    std::optional<Stmt> elseBranch;
+};
+
+struct WhileStmt {
+    Token keyword;
+    Expr condition;
+    Stmt body;
 };
 
 } // namespace nova

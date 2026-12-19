@@ -56,3 +56,12 @@ foreach(example IN ITEMS printing reassignment shadowing lifetime parent_scope
     add_test(NAME statements_${example} COMMAND statement_tests ${example})
     set_tests_properties(statements_${example} PROPERTIES TIMEOUT 5)
 endforeach()
+
+foreach(example IN ITEMS branches nested_if loop nested_loops conditions malformed)
+    add_test(NAME control_${example} COMMAND statement_tests ${example})
+    set_tests_properties(control_${example} PROPERTIES TIMEOUT 5)
+endforeach()
+
+add_test(NAME fibonacci COMMAND statement_tests fibonacci
+    "${CMAKE_CURRENT_SOURCE_DIR}/examples/fibonacci.nova")
+set_tests_properties(fibonacci PROPERTIES TIMEOUT 5)

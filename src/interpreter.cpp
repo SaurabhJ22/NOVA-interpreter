@@ -94,24 +94,47 @@ Value evaluate(const Expr& expression, Environment& scope) {
     return target;
 }
 
+namespace {
+bool conditionHolds(const Expr& condition, const Token& keyword, Environment& scope) {
+    const Value value = evaluate(condition, scope);
+    if (const auto* result = std::get_if<bool>(&value)) return *result;
+    throw RuntimeError(keyword.start, "Expected boolean condition for '" + keyword.lexeme + "'.");
+}
+
+void executeStatement(const Stmt& statement, Environment& scope, std::ostream& output) {
+    if (const auto* declaration = std::get_if<LetStmt>(&statement)) {
+        const auto& name = declaration->name;
+        // Reject duplicates before an initializer can change other bindings.
+        if (scope.containsLocal(name)) {
+            throw RuntimeError(name.start, "Duplicate declaration of '" + name.lexeme + "'.");
+        }
+        scope.define(name, evaluate(declaration->initializer, scope));
+    } else if (const auto* print = std::get_if<PrintStmt>(&statement)) {
+        output << formatValue(evaluate(print->expression, scope)) << '\n';
+    } else if (const auto* expr = std::get_if<ExpressionStmt>(&statement)) {
+        evaluate(expr->expression, scope);
+    } else if (const auto* block = std::get_if<std::unique_ptr<Block>>(&statement)) {
+        Environment local(&scope);
+        execute((*block)->statements, local, output);
+    } else if (const auto* branch = std::get_if<std::unique_ptr<IfStmt>>(&statement)) {
+        const auto& choice = **branch;
+        if (conditionHolds(choice.condition, choice.keyword, scope)) {
+            executeStatement(choice.thenBranch, scope, output);
+        } else if (choice.elseBranch) {
+            executeStatement(*choice.elseBranch, scope, output);
+        }
+    } else {
+        const auto& loop = *std::get<std::unique_ptr<WhileStmt>>(statement);
+        while (conditionHolds(loop.condition, loop.keyword, scope)) {
+            executeStatement(loop.body, scope, output);
+        }
+    }
+}
+} // namespace
+
 void execute(const Program& program, Environment& scope, std::ostream& output) {
     for (const auto& statement : program) {
-        if (const auto* declaration = std::get_if<LetStmt>(&statement)) {
-            const auto& name = declaration->name;
-            // Reject duplicates before an initializer can change other bindings.
-            if (scope.containsLocal(name)) {
-                throw RuntimeError(name.start, "Duplicate declaration of '" + name.lexeme + "'.");
-            }
-            scope.define(name, evaluate(declaration->initializer, scope));
-        } else if (const auto* print = std::get_if<PrintStmt>(&statement)) {
-            output << formatValue(evaluate(print->expression, scope)) << '\n';
-        } else if (const auto* expr = std::get_if<ExpressionStmt>(&statement)) {
-            evaluate(expr->expression, scope);
-        } else {
-            const auto& block = std::get<std::unique_ptr<Block>>(statement);
-            Environment local(&scope);
-            execute(block->statements, local, output);
-        }
+        executeStatement(statement, scope, output);
     }
 }
 

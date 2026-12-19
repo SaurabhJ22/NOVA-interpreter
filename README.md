@@ -1,6 +1,6 @@
 # Nova
 
-Nova is a tree-walk interpreter in development for a small, dynamically typed language. The C++17 library supports tokenization, expression evaluation, variable declarations, assignment, printing and nested blocks. The command-line program prints a startup banner. It cannot yet execute `.nova` files or start an interactive session.
+Nova is a tree-walk interpreter in development for a small, dynamically typed language. The C++17 library supports tokenization, expression evaluation, variable declarations, assignment, printing, nested blocks, conditionals and while loops. The command-line program prints a startup banner. It cannot yet execute `.nova` files or start an interactive session.
 
 ## Features and architecture
 
@@ -70,6 +70,12 @@ ctest --test-dir build --output-on-failure
 ```
 
 The tests cover token sequences, escape handling, source positions, invalid input, operator precedence, associativity, tree ownership, arithmetic, short-circuit logic, variable lifetime, shadowing, scope recovery, runtime diagnostics, value formatting and the exact startup output.
+
+The [Fibonacci example](examples/fibonacci.nova) exercises a while loop, local declarations and reassignment. Run its integration test with verbose output to see the sequence.
+
+```sh
+ctest --test-dir build -R '^fibonacci$' -V
+```
 
 ## Reference
 
