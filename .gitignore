@@ -1,0 +1,10 @@
+/build/
+/cmake-build-*/
+/.vscode/
+/.codex/
+/.agents/
+/.aws/
+.env
+.env.*
+*.pem
+*.key
