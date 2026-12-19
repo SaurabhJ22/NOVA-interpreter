@@ -8,8 +8,9 @@ namespace nova {
 
 class ParseError : public std::runtime_error {
 public:
-    ParseError(Position position, const std::string& message);
+    ParseError(Position position, const std::string& message, bool incomplete = false);
     Position position;
+    bool incomplete;
 };
 
 // Consume exactly one expression followed by the lexer's End token.

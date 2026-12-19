@@ -4,10 +4,10 @@
 
 namespace nova {
 
-LexError::LexError(Position position, const std::string& message)
+LexError::LexError(Position position, const std::string& message, bool incomplete)
     : std::runtime_error("Lexical error at " + std::to_string(position.line) + ":" +
                          std::to_string(position.column) + ": " + message),
-      position(position) {}
+      position(position), incomplete(incomplete) {}
 
 namespace {
 using Type = TokenType;
@@ -151,7 +151,7 @@ void Lexer::scanSlash() {
         while (current < source.size()) {
             if (advance() == '*' && match('/')) return;
         }
-        throw LexError(tokenStart, "Unterminated block comment.");
+        throw LexError(tokenStart, "Unterminated block comment.", true);
     } else {
         emit(Type::Slash);
     }

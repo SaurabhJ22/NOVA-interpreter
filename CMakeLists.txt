@@ -10,6 +10,7 @@ add_library(nova_core src/lexer.cpp src/value.cpp src/parser.cpp src/interpreter
 target_include_directories(nova_core PUBLIC include)
 
 add_executable(nova src/main.cpp)
+target_link_libraries(nova PRIVATE nova_core)
 
 enable_testing()
 add_test(NAME startup COMMAND ${CMAKE_COMMAND}
@@ -65,3 +66,12 @@ endforeach()
 add_test(NAME fibonacci COMMAND statement_tests fibonacci
     "${CMAKE_CURRENT_SOURCE_DIR}/examples/fibonacci.nova")
 set_tests_properties(fibonacci PROPERTIES TIMEOUT 5)
+
+foreach(scenario IN ITEMS help bad_option extra_args fibonacci missing_file invalid_file
+                          runtime_file empty state multiline comments cancel recovery
+                          unfinished unfinished_comment quit)
+    add_test(NAME cli_${scenario} COMMAND ${CMAKE_COMMAND}
+        "-DNOVA=$<TARGET_FILE:nova>" "-DCASE=${scenario}"
+        -P "${CMAKE_CURRENT_SOURCE_DIR}/tests/integration/cli.cmake")
+    set_tests_properties(cli_${scenario} PROPERTIES TIMEOUT 5)
+endforeach()

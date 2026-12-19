@@ -3,10 +3,10 @@
 
 namespace nova {
 
-ParseError::ParseError(Position position, const std::string& message)
+ParseError::ParseError(Position position, const std::string& message, bool incomplete)
     : std::runtime_error("Syntax error at " + std::to_string(position.line) + ":" +
                          std::to_string(position.column) + ": " + message),
-      position(position) {}
+      position(position), incomplete(incomplete) {}
 
 namespace {
 using T = TokenType;
@@ -70,7 +70,7 @@ private:
 
     const Token& peek() const { return tokens[current]; }
     const Token& consume(T type, const char* message) {
-        if (peek().type != type) throw ParseError(peek().start, message);
+        if (peek().type != type) throw ParseError(peek().start, message, peek().type == T::End);
         return tokens[current++];
     }
 
@@ -177,7 +177,7 @@ ExprPtr Parser::prefix(unsigned depth) {
         case T::LeftParen: {
             auto inner = expression(1, depth + 1);
             if (peek().type != T::RightParen) {
-                throw ParseError(peek().start, "Expected ')' after expression.");
+                throw ParseError(peek().start, "Expected ')' after expression.", peek().type == T::End);
             }
             ++current;
             return std::make_unique<Expr>(Grouping{token.start, std::move(inner)});
@@ -193,7 +193,7 @@ ExprPtr Parser::prefix(unsigned depth) {
         case T::Null:
             return std::make_unique<Expr>(Literal{Value{}, token.start});
         default:
-            throw ParseError(token.start, "Expected expression.");
+            throw ParseError(token.start, "Expected expression.", token.type == T::End);
     }
 }
 } // namespace

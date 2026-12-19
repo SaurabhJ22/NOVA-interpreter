@@ -1,4 +1,4 @@
-execute_process(COMMAND "${NOVA}" RESULT_VARIABLE status
+execute_process(COMMAND "${NOVA}" --version RESULT_VARIABLE status
     OUTPUT_VARIABLE actual ERROR_VARIABLE errors)
 set(expected [=[Nova Programming Language
 Version 0.1.0-dev

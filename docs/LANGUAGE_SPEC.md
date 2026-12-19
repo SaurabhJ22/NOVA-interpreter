@@ -2,7 +2,7 @@
 
 ## Current lexer behavior
 
-The C++ library evaluates expressions and executes statements. The CLI prints the startup banner.
+Source files and interactive submissions use the same grammar. Each file or complete submission is parsed before execution. Interactive variables persist across submissions. Use semicolons to finish simple statements. The terminal commands `:quit` and `:cancel` are reserved on their own lines in interactive and piped input only.
 
 - Identifiers follow `[A-Za-z_][A-Za-z_0-9]*`. Keywords are case-sensitive whole words. Reserved words are let, print, if, else, while, for, break, continue, fun, return, true, false and null. Library names remain identifiers.
 - Numbers use digits with an optional decimal fraction containing at least one digit after the dot. Signs are separate tokens. Exponents are unsupported. The parser converts number tokens to doubles and rejects out-of-range values.

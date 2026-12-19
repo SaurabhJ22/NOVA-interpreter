@@ -2,7 +2,13 @@
 
 ## Current components
 
-CMake builds the `nova` executable from [main.cpp](../src/main.cpp). It prints the version banner. The separate `nova_core` library contains the lexer, expression parser, syntax tree definitions, scalar values and evaluator. The unit tests call the library directly, so scanning can be tested independently of command-line input.
+CMake builds the `nova` executable from [main.cpp](../src/main.cpp). It links to nova_core and dispatches file execution, interactive input, help and version requests. The separate `nova_core` library contains the lexer, expression parser, syntax tree definitions, scalar values and evaluator. The unit tests call the library directly, so scanning can be tested independently of command-line input.
+
+### File and interactive input
+
+File mode reads and parses the complete source before execution. The terminal loop retains one global environment and buffers lines until the lexer and parser can produce a complete program. An open block comment or a required token missing at end of input marks a diagnostic as incomplete. Only those diagnostics request another line. This keeps braces inside strings and comments from affecting continuation. Pending text is scanned again after each new line.
+
+Each complete submission executes once. Errors discard the current input buffer and leave the environment available for later submissions. POSIX terminal detection controls banner and prompt visibility.
 
 ### Tokenization
 

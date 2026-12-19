@@ -1,8 +1,136 @@
-#include <iostream>
+#include "interpreter.hpp"
+#include "lexer.hpp"
+#include "parser.hpp"
 
-int main() {
-    std::cout << "Nova Programming Language\n"
-                 "Version 0.1.0-dev\n"
-                 "Interpreter under development.\n";
+#include <fstream>
+#include <iostream>
+#include <string>
+#include <unistd.h>
+
+namespace {
+constexpr int usageError = 64;
+constexpr int sourceError = 65;
+constexpr int runtimeError = 70;
+constexpr int inputError = 74;
+
+constexpr auto banner = "Nova Programming Language\n"
+                        "Version 0.1.0-dev\n"
+                        "Interpreter under development.\n";
+
+constexpr auto help = "Usage: nova [file.nova | --help | --version]\n"
+                      "Without a file, enter statements ending in ';' or blocks.\n"
+                      "Use print(value); to display a result.\n"
+                      "Use :cancel to discard pending input and :quit or Ctrl+D to exit.\n";
+
+void run(const std::string& source, nova::Environment& globals) {
+    const auto program = nova::parseProgram(nova::tokenize(source));
+    nova::execute(program, globals, std::cout);
+}
+
+int runFile(const char* path) {
+    std::ifstream file(path);
+    if (!file) {
+        std::cerr << "Cannot open file: " << path << '\n';
+        return inputError;
+    }
+    std::string source;
+    std::string line;
+    while (std::getline(file, line)) {
+        source += line;
+        if (!file.eof()) source += '\n';
+    }
+    if (file.bad() || !file.eof()) {
+        std::cerr << "Cannot read file: " << path << '\n';
+        return inputError;
+    }
+
+    nova::Environment globals;
+    try {
+        run(source, globals);
+    } catch (const nova::RuntimeError& error) {
+        std::cerr << path << ": " << error.what() << '\n';
+        return runtimeError;
+    } catch (const std::runtime_error& error) {
+        std::cerr << path << ": " << error.what() << '\n';
+        return sourceError;
+    }
     return 0;
+}
+
+int repl() {
+    const bool interactive = isatty(STDIN_FILENO);
+    if (interactive) std::cout << banner;
+    nova::Environment globals;
+    std::string source;
+    std::string line;
+    std::string pendingError;
+    int status = 0;
+
+    while (true) {
+        if (interactive) std::cout << (source.empty() ? "nova> " : " ...> ") << std::flush;
+        if (!std::getline(std::cin, line)) break;
+        if (!line.empty() && line.back() == '\r') line.pop_back();
+        if (line == ":quit") return status;
+        if (line == ":cancel") {
+            source.clear();
+            pendingError.clear();
+            continue;
+        }
+
+        source += line;
+        pendingError.clear();
+        try {
+            run(source, globals);
+        } catch (const nova::LexError& error) {
+            if (error.incomplete) pendingError = error.what();
+            else {
+                std::cerr << error.what() << '\n';
+                status = sourceError;
+            }
+        } catch (const nova::ParseError& error) {
+            if (error.incomplete) pendingError = error.what();
+            else {
+                std::cerr << error.what() << '\n';
+                status = sourceError;
+            }
+        } catch (const nova::RuntimeError& error) {
+            std::cerr << error.what() << '\n';
+            status = runtimeError;
+        }
+        if (!pendingError.empty()) {
+            source += '\n';
+            continue;
+        }
+        source.clear();
+    }
+    if (interactive) std::cout << '\n';
+    if (!std::cin.eof()) return inputError;
+    if (!pendingError.empty()) {
+        std::cerr << pendingError << '\n';
+        return sourceError;
+    }
+    return status;
+}
+} // namespace
+
+int main(int argc, char** argv) {
+    if (argc == 1) return repl();
+    const std::string_view arg = argv[1];
+    if (argc != 2) {
+        std::cerr << help;
+        return usageError;
+    }
+    if (arg == "--help" || arg == "-h") {
+        std::cout << help;
+        return 0;
+    }
+    if (arg == "--version") {
+        std::cout << banner;
+        return 0;
+    }
+    if (arg.empty() || arg.front() == '-') {
+        std::cerr << help;
+        return usageError;
+    }
+    return runFile(argv[1]);
 }

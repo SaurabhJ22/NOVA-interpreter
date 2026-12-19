@@ -1,6 +1,6 @@
 # Nova
 
-Nova is a tree-walk interpreter in development for a small, dynamically typed language. The C++17 library supports tokenization, expression evaluation, variable declarations, assignment, printing, nested blocks, conditionals and while loops. The command-line program prints a startup banner. It cannot yet execute `.nova` files or start an interactive session.
+Nova is a tree-walk interpreter in development for a small, dynamically typed language. The C++17 library supports tokenization, expression evaluation, variable declarations, assignment, printing, nested blocks, conditionals and while loops. Run a source file or enter statements interactively in a terminal.
 
 ## Features and architecture
 
@@ -25,13 +25,36 @@ cmake --build build
 
 ## Usage
 
-Run `./build/nova` to check the executable.
+Run the [Fibonacci example](examples/fibonacci.nova) from the project root.
+
+```sh
+./build/nova examples/fibonacci.nova
+```
+
+It prints the first ten terms, from 0 through 34, one per line. Use `./build/nova --help` for options or `./build/nova --version` for the development version.
+
+### Interactive session
+
+Run `./build/nova` without arguments. Enter the text after each prompt.
 
 ```text
-Nova Programming Language
-Version 0.1.0-dev
-Interpreter under development.
+nova> let n = 2;
+nova> while (n > 0) {
+ ...>     print(n);
+ ...>     n = n - 1;
+ ...> }
+2
+1
+nova> print(n);
+0
+nova> :quit
 ```
+
+Use `print(...);` for visible results. A continuation prompt means Nova needs more input. Type `:cancel` on a line by itself to discard an unfinished submission. Use `:quit` or Ctrl+D on an empty line to exit. A complete statement runs immediately, so place `else` on the same line as the preceding closing brace.
+
+Piped input uses the same submission rules without prompts or a banner. Diagnostics go to standard error. Exit codes are 0 for success, 64 for incorrect arguments, 65 for source errors, 70 for runtime errors and 74 for input failures. A session retains the last error status even after successful submissions.
+
+## C++ library
 
 To use the lexer in a C++ target linked to `nova_core`, include `lexer.hpp` and call
 
@@ -69,7 +92,7 @@ Run the test suite from the project root.
 ctest --test-dir build --output-on-failure
 ```
 
-The tests cover token sequences, escape handling, source positions, invalid input, operator precedence, associativity, tree ownership, arithmetic, short-circuit logic, variable lifetime, shadowing, scope recovery, runtime diagnostics, value formatting and the exact startup output.
+The tests cover token sequences, escape handling, source positions, invalid input, operator precedence, associativity, tree ownership, arithmetic, short-circuit logic, variable lifetime, shadowing, scope recovery, runtime diagnostics, value formatting and file execution, interactive input and version output.
 
 The [Fibonacci example](examples/fibonacci.nova) exercises a while loop, local declarations and reassignment. Run its integration test with verbose output to see the sequence.
 
