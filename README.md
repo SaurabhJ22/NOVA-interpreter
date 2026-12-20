@@ -34,16 +34,48 @@ The lexer produces tokens. The recursive-descent parser builds a syntax tree. Th
 | `docs/` | Language reference, architecture and [demonstration guide](docs/DEMO.md) |
 | `build/` | Generated binaries and test artifacts |
 
-## Build
+## Run a binary package
 
-Use Linux or Ubuntu WSL, a C++17 compiler with floating-point charconv support, CMake 3.16 or newer and a build tool such as Make. The commands below were tested in Ubuntu WSL with GCC 15.2.0 and CMake 4.2.3. No external lexer library or system-wide installation is required.
+Extract the archive for your operating system and CPU. Open a terminal in the extracted folder and run the command for your platform. See [START_HERE.md](START_HERE.md) for details.
 
-From the project root, run
+| Platform | Run the sample | Interactive prompt |
+| --- | --- | --- |
+| Windows PowerShell | `.\bin\nova.exe examples\hello.nova` | `.\bin\nova.exe` |
+| Linux or macOS | `./bin/nova examples/hello.nova` | `./bin/nova` |
+
+Binary packages include the executable, examples and language documentation. No compiler or editor is needed to run them. A source ZIP requires a build first.
+
+## Build from source
+
+Use CMake 3.20 or newer for the commands below. Build on the target system.
+
+| Platform | Build tools |
+| --- | --- |
+| Windows | Visual Studio 2022 Build Tools with Desktop development with C++, including the Windows SDK. Use Developer PowerShell. WSL is optional. |
+| Linux | GCC 11 or newer and Make, or another compatible C++17 toolchain |
+| macOS | Xcode Command Line Tools with Apple Clang and Make |
+
+From the project root, run these commands on any platform.
 
 ```sh
-cmake -S . -B build
-cmake --build build
+cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
+cmake --build build --config Release
+ctest --test-dir build -C Release --output-on-failure
 ```
+
+The examples below use the default Linux and macOS Makefiles path, `./build/nova`. With the Visual Studio generator use `.\build\Release\nova.exe` in PowerShell. For single-configuration Windows generators use `.\build\nova.exe`. With Xcode use `./build/Release/nova`.
+
+### Create a distributable archive
+
+Run this in the extracted source folder on each target system.
+
+```sh
+cmake -P cmake/package.cmake
+```
+
+The script configures a Release build, runs the tests, then writes a ZIP on Windows or a tar.gz on Linux and macOS, plus a SHA-256 checksum, to `build/packages/`. Use the archive matching the local operating system and CPU. Build separately on Intel and Apple Silicon Macs for both architectures. The script does not sign, notarize or publish binaries.
+
+On Linux, `cmake -DNOVA_STATIC_LINUX=ON -P cmake/package.cmake` requests static linking when the compiler and static libraries support it. The default Linux build uses the system runtime. Native Windows and macOS packages require verification on their respective platforms. Linux x86-64 was tested with GCC 15.2.0 and CMake 4.2.3.
 
 ## Usage
 
@@ -98,7 +130,7 @@ nova> print(n);
 nova> :quit
 ```
 
-Use `print(...);` for visible results. A continuation prompt means Nova needs more input. Type `:cancel` on a line by itself to discard an unfinished submission. Use `:quit` or Ctrl+D on an empty line to exit. A complete statement runs immediately, so place `else` on the same line as the preceding closing brace.
+Use `print(...);` for visible results. A continuation prompt means Nova needs more input. Type `:cancel` on a line by itself to discard an unfinished submission. Use `:quit` to exit on every platform. EOF also exits (Ctrl+D on Unix, Ctrl+Z followed by Enter in a Windows console). A complete statement runs immediately, so place `else` on the same line as the preceding closing brace.
 
 Piped input uses the same submission rules without prompts or a banner. Diagnostics go to standard error. Exit codes are 0 for success, 64 for incorrect arguments, 65 for source errors, 70 for runtime errors and 74 for input failures. A session retains the last error status even after successful submissions.
 
@@ -149,7 +181,7 @@ This prints `20` and then `10` on separate lines.
 Run the test suite from the project root.
 
 ```sh
-ctest --test-dir build --output-on-failure
+ctest --test-dir build -C Release --output-on-failure
 ```
 
 The tests cover token sequences, escape handling, source positions, invalid input, operator precedence, associativity, tree ownership, arithmetic, short-circuit logic, variable lifetime, shadowing, scope recovery, runtime diagnostics, value formatting and file execution, interactive input and version output.
@@ -157,7 +189,7 @@ The tests cover token sequences, escape handling, source positions, invalid inpu
 The [Fibonacci example](examples/fibonacci.nova) exercises a while loop, local declarations and reassignment. Run its integration test with verbose output to see the sequence.
 
 ```sh
-ctest --test-dir build -R '^fibonacci$' -V
+ctest --test-dir build -C Release -R '^fibonacci$' -V
 ```
 
 The [core language program](tests/programs/core.nova) runs through both the file and REPL entry points. The CLI tests compare output, error messages and process status.
@@ -169,4 +201,4 @@ Robert Nystrom’s [Crafting Interpreters](https://craftinginterpreters.com/), c
 
 ## Limitations
 
-String lengths and source columns count bytes. The REPL uses POSIX terminal detection. An empty input line and end-of-input both return an empty string. Array cycles are rejected. Calls are limited to 64 active frames. Local functions capture visible bindings. Cyclic captures can retain memory until the session ends. See the architecture notes for ownership details.
+String lengths and source columns count bytes. Windows console text handling depends on the terminal encoding. An empty input line and end-of-input both return an empty string. Array cycles are rejected. Calls are limited to 64 active frames. Local functions capture visible bindings. Cyclic captures can retain memory until the session ends. See the architecture notes for ownership details.

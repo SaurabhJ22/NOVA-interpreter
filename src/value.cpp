@@ -2,7 +2,7 @@
 #include "function.hpp"
 
 #include <unordered_set>
-#include <charconv>
+#include "numbers.hpp"
 #include <stdexcept>
 
 namespace nova {
@@ -40,19 +40,7 @@ static std::string formatScalar(const Value& value) {
         if ((*fn)->builtin) return "<builtin " + (*fn)->builtin->name + ">";
         return "<fun " + (*fn)->declaration->name.lexeme + ">";
     }
-    const double number = std::get<double>(value);
-    if (number == 0) {
-        return "0"; // Display both signs of zero consistently.
-    }
-
-    // General format keeps ordinary integers readable and preserves precision.
-    char buffer[64];
-    const auto result = std::to_chars(buffer, buffer + sizeof(buffer), number,
-                                      std::chars_format::general);
-    if (result.ec != std::errc{}) {
-        throw std::runtime_error("Cannot format number.");
-    }
-    return std::string(buffer, result.ptr);
+    return formatNumber(std::get<double>(value));
 }
 
 namespace {

@@ -1,17 +1,17 @@
 # Nova demonstration
 
-Run the commands from the project root in Linux or Ubuntu WSL. Start with a fresh terminal.
+Run from the source root in Linux or macOS. In Windows Developer PowerShell with Visual Studio, replace `./build/nova` with `.\build\Release\nova.exe`. If using a binary archive, skip compilation and testing and run `./bin/nova` or `.\bin\nova.exe`.
 
 ## 1. Build and verify
 
 ```sh
 cmake -S . -B build
-cmake --build build
+cmake --build build --config Release
 ./build/nova --version
-ctest --test-dir build --output-on-failure
+ctest --test-dir build -C Release --output-on-failure
 ```
 
-Check that the version is 0.1.0 and all tests pass. The C++ compiler builds the interpreter. Nova itself reads source text and executes a tree of statements.
+Check that the version is 0.1.1 and all tests pass. The C++ compiler builds the interpreter. Nova itself reads source text and executes a tree of statements.
 
 ## 2. Run a file
 

@@ -1,6 +1,6 @@
 #include "value.hpp"
 
-#include <charconv>
+#include "numbers.hpp"
 #include <iostream>
 #include <limits>
 #include <stdexcept>
@@ -18,9 +18,7 @@ void expect(const nova::Value& value, std::string_view expected) {
 void checkPrecision(double number) {
     const auto text = nova::formatValue(number);
     double restored = 0;
-    const char* end = text.data() + text.size();
-    const auto result = std::from_chars(text.data(), end, restored);
-    if (result.ec != std::errc{} || result.ptr != end || restored != number) {
+    if (nova::parseNumber(text, restored, true) != nova::NumberStatus::Valid || restored != number) {
         throw std::runtime_error("Precision lost formatting " + text);
     }
 }

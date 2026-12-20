@@ -5,7 +5,13 @@
 #include <fstream>
 #include <iostream>
 #include <string>
+#include <filesystem>
+#ifdef _WIN32
+#include <io.h>
+#include <cstdio>
+#else
 #include <unistd.h>
+#endif
 
 namespace {
 constexpr int usageError = 64;
@@ -19,7 +25,7 @@ constexpr auto banner = "Nova Programming Language\n"
 constexpr auto help = "Usage: nova [file.nova | --help | --version]\n"
                       "Without a file, enter statements ending in ';' or blocks.\n"
                       "Use print(value); to display a result.\n"
-                      "Use :cancel to discard pending input and :quit or Ctrl+D to exit.\n";
+                      "Use :cancel to discard pending input and :quit or end of input to exit.\n";
 
 std::string diagnostic(std::string_view source, nova::Position position, const char* message) {
     // Match the lexer's treatment of LF, CR and CRLF as single line endings.
@@ -50,8 +56,9 @@ void run(const std::string& source, nova::Environment& globals) {
     nova::execute(program, globals, std::cout);
 }
 
-int runFile(const char* path) {
-    std::ifstream file(path);
+int runFile(const std::filesystem::path& filePath) {
+    const std::string path = filePath.u8string();
+    std::ifstream file(filePath, std::ios::binary);
     if (!file) {
         std::cerr << "Cannot open file: " << path << '\n';
         return inputError;
@@ -67,6 +74,8 @@ int runFile(const char* path) {
         return inputError;
     }
 
+    // Accept UTF-8 files saved with a byte order mark by desktop editors.
+    if (source.compare(0, 3, "\xEF\xBB\xBF") == 0) source.erase(0, 3);
     nova::Environment globals;
     try {
         run(source, globals);
@@ -84,7 +93,11 @@ int runFile(const char* path) {
 }
 
 int repl() {
-    const bool interactive = isatty(STDIN_FILENO);
+#ifdef _WIN32
+    const bool interactive = _isatty(_fileno(stdin)) != 0;
+#else
+    const bool interactive = isatty(STDIN_FILENO) != 0;
+#endif
     if (interactive) std::cout << banner;
     nova::Environment globals;
     std::string source;
@@ -143,9 +156,13 @@ int repl() {
 }
 } // namespace
 
+#ifdef _WIN32
+int wmain(int argc, wchar_t** argv) {
+#else
 int main(int argc, char** argv) {
+#endif
     if (argc == 1) return repl();
-    const std::string_view arg = argv[1];
+    const std::string arg = std::filesystem::path(argv[1]).u8string();
     if (argc != 2) {
         std::cerr << help;
         return usageError;

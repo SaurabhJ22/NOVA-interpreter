@@ -1,7 +1,7 @@
 #include "builtins.hpp"
 #include "interpreter.hpp"
 #include <algorithm>
-#include <charconv>
+#include "numbers.hpp"
 #include <cmath>
 #include <istream>
 #include <ostream>
@@ -37,9 +37,7 @@ double convertNumber(const Value& value, Position position) {
     if (auto flag = std::get_if<bool>(&value)) return *flag ? 1.0 : 0.0;
     if (auto text = std::get_if<std::string>(&value)) {
         double n = 0;
-        const auto end = text->data() + text->size();
-        const auto result = std::from_chars(text->data(), end, n);
-        if (result.ec == std::errc{} && result.ptr == end && std::isfinite(n)) return n;
+        if (parseNumber(*text, n, true) == NumberStatus::Valid) return n;
     }
     throw RuntimeError(position, "Cannot convert value to number.");
 }

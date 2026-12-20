@@ -1,5 +1,5 @@
 #include "parser.hpp"
-#include <charconv>
+#include "numbers.hpp"
 
 namespace nova {
 
@@ -26,15 +26,11 @@ int precedence(T type) {
 
 double number(const Token& token) {
     double value = 0;
-    const char* begin = token.lexeme.data();
-    const char* end = begin + token.lexeme.size();
-    const auto result = std::from_chars(begin, end, value, std::chars_format::fixed);
-    if (result.ec == std::errc::result_out_of_range) {
+    const auto status = parseNumber(token.lexeme, value, false);
+    if (status == NumberStatus::OutOfRange) {
         throw ParseError(token.start, "Number outside supported range.");
     }
-    if (result.ec != std::errc{} || result.ptr != end) {
-        throw ParseError(token.start, "Invalid number.");
-    }
+    if (status != NumberStatus::Valid) throw ParseError(token.start, "Invalid number.");
     return value;
 }
 

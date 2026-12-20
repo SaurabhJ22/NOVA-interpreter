@@ -8,7 +8,7 @@ CMake builds the `nova` executable from [main.cpp](../src/main.cpp). It links to
 
 File mode reads and parses the complete source before execution. The terminal loop retains one global environment and buffers lines until the lexer and parser can produce a complete program. An open block comment or a required token missing at end of input marks a diagnostic as incomplete. Only those diagnostics request another line. This keeps braces inside strings and comments from affecting continuation. Pending text is scanned again after each new line.
 
-Each complete submission executes once. Errors discard the current input buffer and leave the environment available for later submissions. POSIX terminal detection controls banner and prompt visibility.
+Each complete submission executes once. Errors discard the current input buffer and leave the environment available for later submissions. Terminal detection uses _isatty on Windows and isatty on Linux and macOS. Windows receives paths through a wide-character entry point. File mode accepts a UTF-8 byte order mark.
 
 ### Diagnostics
 
@@ -37,7 +37,7 @@ The parser borrows the token sequence during a call. The returned tree owns its 
 
 ### Scalar values
 
-[Value](../include/value.hpp) is a variant of `std::monostate` (null), `double`, `std::string`, `bool` and shared array or function handles. A literal owns its value, including any string storage. [formatValue](../src/value.cpp) uses locale-independent numeric conversion. It returns text without performing terminal I/O.
+[Value](../include/value.hpp) is a variant of `std::monostate` (null), `double`, `std::string`, `bool` and shared array or function handles. A literal owns its value, including any string storage. [formatValue](../src/value.cpp) uses locale-independent numeric conversion. CMake probes floating-point charconv support and selects a classic-locale stream fallback when needed. It returns text without performing terminal I/O.
 
 ### Tree-walk evaluation
 
