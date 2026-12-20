@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="800" height="360" viewBox="0 0 800 360" role="img" aria-labelledby="title">
+<title id="title">Recorded Nova session showing a function call and an array update</title>
+<rect width="800" height="360" rx="14" fill="#101923"/>
+<g font-family="Consolas, monospace" font-size="22">
+<text x="28" y="38" fill="#95afc9">Nova Programming Language</text>
+<text x="28" y="70" fill="#95afc9">Version 0.1.1</text>
+<text x="28" y="102" fill="#f0f5fc"><tspan fill="#5ce1c2">nova&gt;</tspan> fun square(x) { return x * x; }</text>
+<text x="28" y="134" fill="#f0f5fc"><tspan fill="#5ce1c2">nova&gt;</tspan> print(square(5));</text>
+<text x="28" y="166" fill="#ffcf77">25</text>
+<text x="28" y="198" fill="#f0f5fc"><tspan fill="#5ce1c2">nova&gt;</tspan> let values = [1, 2, 3];</text>
+<text x="28" y="230" fill="#f0f5fc"><tspan fill="#5ce1c2">nova&gt;</tspan> push(values, square(4));</text>
+<text x="28" y="262" fill="#f0f5fc"><tspan fill="#5ce1c2">nova&gt;</tspan> print(values);</text>
+<text x="28" y="294" fill="#ffcf77">[1, 2, 3, 16]</text>
+<text x="28" y="326" fill="#f0f5fc"><tspan fill="#5ce1c2">nova&gt;</tspan> :quit</text>
+</g></svg>

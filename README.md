@@ -1,18 +1,62 @@
-# Nova
+# Nova — Programming Language Interpreter
 
-Nova is a dynamically typed language with a tree-walk interpreter written in C++17. Run a `.nova` file or experiment in a terminal session.
+![C++17](https://img.shields.io/badge/C%2B%2B-17-2563eb)
+![Version 0.1.1](https://img.shields.io/badge/version-0.1.1-7652bd)
+![Tested on Linux x86-64](https://img.shields.io/badge/tested_on-Linux_x86__64-334155)
+[![Local tests 135 passed](https://img.shields.io/badge/local_tests-135_passed-16835b)](#tests)
 
-```nova
-let scores = [6, 8];
-push(scores, 10);
-let total = 0;
-for (let i = 0; i < len(scores); i = i + 1) {
-    total = total + scores[i];
-}
-print(total / len(scores));
+Nova is a dynamically typed programming language with a tree-walk interpreter written in C++17. Run a `.nova` file or try functions, arrays and closures in an interactive terminal.
+
+[Try Nova](#quick-start) · [Verify the tests](#tests) · [Language reference](docs/LANGUAGE_SPEC.md) · [Demo guide](docs/DEMO.md)
+
+![Nova terminal session showing square(5) returning 25 and an array updated to contain 1, 2, 3 and 16](docs/nova-session.svg)
+
+## Quick start
+
+### Linux x86-64 package
+
+Check [GitHub Releases](https://github.com/SaurabhJ22/NOVA-interpreter/releases) for the Linux archive and its matching `.sha256` file. If the package is unavailable, use the source instructions below. From the folder containing both downloads, run
+
+```sh
+sha256sum -c Nova-0.1.1-linux-x86_64.tar.gz.sha256
+tar -xzf Nova-0.1.1-linux-x86_64.tar.gz
+cd Nova-0.1.1-linux-x86_64
+./bin/nova examples/hello.nova
 ```
 
-This program prints `8`.
+The checksum should report `OK`. The program prints `Hello, Nova!`. Run `./bin/nova` to start an interactive session.
+
+### From source on Linux or Ubuntu WSL
+
+With Git, CMake 3.20+, GCC 11+ and Make installed, run
+
+```sh
+git clone https://github.com/SaurabhJ22/NOVA-interpreter.git
+cd NOVA-interpreter
+cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
+cmake --build build
+./build/nova examples/hello.nova
+ctest --test-dir build --output-on-failure
+```
+
+If you already have the source, start at the first CMake command in the project folder. See [build from source](#build-from-source) for Windows and macOS.
+
+### Try a function
+
+Start `./build/nova` from the source build or `./bin/nova` from the extracted package. Enter each line and press Enter.
+
+```nova
+fun square(x) { return x * x; }
+print(square(5));
+```
+
+Expected output
+
+```text
+25
+```
+
+Type `:quit` to exit.
 
 ## Features and architecture
 
@@ -178,10 +222,18 @@ This prints `20` and then `10` on separate lines.
 
 ## Tests
 
-Run the test suite from the project root.
+**Last local check for Nova 0.1.1 on Linux x86-64** — 135 tests passed, 0 failed with GCC 15.2.0 and CMake 4.2.3. The badge records this manual run. It does not update automatically.
+
+After building from source, run the suite from the project root.
 
 ```sh
 ctest --test-dir build -C Release --output-on-failure
+```
+
+Expected summary for this version
+
+```text
+100% tests passed, 0 tests failed out of 135
 ```
 
 The tests cover token sequences, escape handling, source positions, invalid input, operator precedence, associativity, tree ownership, arithmetic, short-circuit logic, variable lifetime, shadowing, scope recovery, runtime diagnostics, value formatting and file execution, interactive input and version output.
