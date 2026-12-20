@@ -60,7 +60,9 @@ endforeach()
 
 foreach(example IN ITEMS branches nested_if loop nested_loops conditions malformed
                          for_counter for_continue while_control for_optional mixed_loops
-                         for_scope invalid_control invalid_for)
+                         for_scope invalid_control invalid_for
+                         array_literals array_index array_write array_alias array_order
+                         array_invalid array_failed_write array_cycles array_syntax array_depth)
     add_test(NAME control_${example} COMMAND statement_tests ${example})
     set_tests_properties(control_${example} PROPERTIES TIMEOUT 5)
 endforeach()
@@ -73,7 +75,7 @@ foreach(scenario IN ITEMS help bad_option extra_args fibonacci missing_file inva
                           runtime_file empty state multiline comments cancel recovery
                           unfinished unfinished_comment quit core_file core_repl
                           lexical_context syntax_context runtime_context crlf_context
-                          eof_context recovery_scope loop_file loop_repl)
+                          eof_context recovery_scope loop_file loop_repl array_file array_repl)
     add_test(NAME cli_${scenario} COMMAND ${CMAKE_COMMAND}
         "-DNOVA=$<TARGET_FILE:nova>" "-DCASE=${scenario}"
         -P "${CMAKE_CURRENT_SOURCE_DIR}/tests/integration/cli.cmake")

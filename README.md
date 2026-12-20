@@ -1,12 +1,12 @@
 # Nova
 
-Nova is a tree-walk interpreter in development for a small, dynamically typed language. The C++17 library supports tokenization, expression evaluation, variable declarations, assignment, printing, nested blocks, conditionals, `while` and `for` loops, `break` and `continue`. Run a source file or enter statements interactively in a terminal.
+Nova is a tree-walk interpreter in development for a small, dynamically typed language. The C++17 library supports tokenization, expression evaluation, variable declarations, assignment, mutable arrays, printing, nested blocks, conditionals, `while` and `for` loops, `break` and `continue`. Run a source file or enter statements interactively in a terminal.
 
 ## Features and architecture
 
 The lexer recognizes identifiers, keywords, decimal numbers, escaped strings, operators and punctuation. It skips line and block comments and reports lexical errors with a line and column.
 
-The `nova_core` library exposes `nova::tokenize` through [lexer.hpp](include/lexer.hpp). Each token retains its original text and starting position. The [syntax tree types](include/ast.hpp) represent literals, grouping, unary and binary operators, expression statements and print statements. The [expression parser](include/parser.hpp) constructs trees for single expressions, including variable references and assignments. The [evaluator](include/interpreter.hpp) supports scalar expressions. Use `parseProgram` and `execute` for statements.
+The `nova_core` library exposes `nova::tokenize` through [lexer.hpp](include/lexer.hpp). Each token retains its original text and starting position. The [syntax tree types](include/ast.hpp) represent literals, grouping, unary and binary operators, expression statements and print statements. The [expression parser](include/parser.hpp) constructs trees for single expressions, including variable references and assignments. The [evaluator](include/interpreter.hpp) supports scalar expressions, array literals, indexing and indexed assignment. Use `parseProgram` and `execute` for statements.
 
 [Runtime values](include/value.hpp) hold numbers, strings, booleans or null. For example, `nova::formatValue(nova::Value{42.0})` returns the string `"42"`.
 
@@ -34,6 +34,8 @@ Run the [Fibonacci example](examples/fibonacci.nova) from the project root.
 It prints the first ten terms, from 0 through 34, one per line. Use `./build/nova --help` for options or `./build/nova --version` for the development version.
 
 Run `./build/nova examples/loops.nova` to try [loop control](examples/loops.nova). The loop skips 3 and stops before 7, printing 0, 1, 2, 4, 5 and 6 on separate lines.
+
+Run `./build/nova examples/arrays.nova` to see how [shared array references](examples/arrays.nova) work. Updating a row changes the matrix that contains it. The example also sums three numbers in a loop.
 
 ### Interactive session
 

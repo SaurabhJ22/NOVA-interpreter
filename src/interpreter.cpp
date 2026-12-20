@@ -1,6 +1,7 @@
 #include "interpreter.hpp"
 #include <cmath>
 #include <ostream>
+#include <unordered_set>
 
 namespace nova {
 
@@ -46,6 +47,46 @@ Value numericBinary(double a, const Token& op, double b) {
     return result;
 }
 
+struct Element {
+    ArrayPtr array;
+    std::size_t offset;
+};
+
+Element locate(const Index& target, Environment& scope) {
+    const auto object = evaluate(*target.object, scope);
+    const auto* array = std::get_if<ArrayPtr>(&object);
+    const auto position = target.bracket.start;
+    if (!array) throw RuntimeError(position, "Only arrays can be indexed.");
+
+    const auto index = evaluate(*target.index, scope);
+    const auto* n = std::get_if<double>(&index);
+    if (!n || !std::isfinite(*n) || *n < 0 || std::trunc(*n) != *n) {
+        throw RuntimeError(position, "Array index must be a non-negative integer.");
+    }
+    if (*n >= (*array)->elements.size()) {
+        throw RuntimeError(position, "Array index out of bounds.");
+    }
+    return {*array, static_cast<std::size_t>(*n)};
+}
+
+// A new edge into an array must not make it reachable from itself.
+bool createsCycle(const ArrayPtr& destination, const Value& value) {
+    const auto* root = std::get_if<ArrayPtr>(&value);
+    if (!root) return false;
+    std::vector<const Array*> pending{root->get()};
+    std::unordered_set<const Array*> seen;
+    while (!pending.empty()) {
+        const auto* current = pending.back();
+        pending.pop_back();
+        if (current == destination.get()) return true;
+        if (!seen.insert(current).second) continue;
+        for (const auto& element : current->elements) {
+            if (const auto* child = std::get_if<ArrayPtr>(&element)) pending.push_back(child->get());
+        }
+    }
+    return false;
+}
+
 Value binary(const Binary& expr, Environment& scope) {
     const auto& op = expr.op;
     const Value left = evaluate(*expr.left, scope);
@@ -87,6 +128,27 @@ Value evaluate(const Expr& expression, Environment& scope) {
     if (const auto* expr = std::get_if<Binary>(&node)) return binary(*expr, scope);
     if (const auto* variable = std::get_if<Variable>(&node)) {
         return scope.lookup(variable->name);
+    }
+    if (const auto* literal = std::get_if<ArrayLiteral>(&node)) {
+        auto array = std::make_shared<Array>();
+        array->elements.reserve(literal->elements.size());
+        for (const auto& element : literal->elements) {
+            array->elements.push_back(evaluate(*element, scope));
+        }
+        return array;
+    }
+    if (const auto* index = std::get_if<Index>(&node)) {
+        const auto target = locate(*index, scope);
+        return target.array->elements[target.offset];
+    }
+    if (const auto* write = std::get_if<IndexedAssignment>(&node)) {
+        const auto target = locate(write->target, scope);
+        Value value = evaluate(*write->value, scope);
+        if (createsCycle(target.array, value)) {
+            throw RuntimeError(write->target.bracket.start, "Cyclic array reference.");
+        }
+        target.array->elements[target.offset] = value;
+        return value;
     }
     const auto& assignment = std::get<Assignment>(node);
     auto& target = scope.lookup(assignment.name);

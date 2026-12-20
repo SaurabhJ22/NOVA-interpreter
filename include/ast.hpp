@@ -44,8 +44,24 @@ struct Assignment {
     ExprPtr value;
 };
 
+struct ArrayLiteral {
+    std::vector<ExprPtr> elements;
+};
+
+struct Index {
+    ExprPtr object;
+    Token bracket;
+    ExprPtr index;
+};
+
+struct IndexedAssignment {
+    Index target;
+    ExprPtr value;
+};
+
 struct Expr {
-    using Node = std::variant<Literal, Grouping, Unary, Binary, Variable, Assignment>;
+    using Node = std::variant<Literal, Grouping, Unary, Binary, Variable, Assignment,
+                              ArrayLiteral, Index, IndexedAssignment>;
     Node node;
 
     explicit Expr(Node node) : node(std::move(node)) {}

@@ -1,0 +1,11 @@
+let matrix = [[1, 2], [3, 4]];
+let row = matrix[1];
+row[0] = 30;
+print(matrix);
+
+let values = [10, 20, 30];
+let total = 0;
+for (let i = 0; i < 3; i = i + 1) {
+    total = total + values[i];
+}
+print(total);

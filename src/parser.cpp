@@ -189,6 +189,13 @@ ExprPtr Parser::expression(int minimum, unsigned depth) {
         throw ParseError(peek().start, "Expression nesting limit exceeded.");
     }
     auto left = prefix(depth);
+    while (peek().type == T::LeftBracket) {
+        const Token& bracket = tokens[current++];
+        if (++operators > 1024) throw ParseError(bracket.start, "Operator limit exceeded.");
+        auto index = expression(1, depth + 1);
+        consume(T::RightBracket, "Expected ']' after index.");
+        left = std::make_unique<Expr>(Index{std::move(left), bracket, std::move(index)});
+    }
     while (precedence(peek().type) >= minimum) {
         const Token& op = tokens[current++];
         // A long left-associative chain also needs stack space during tree destruction.
@@ -198,10 +205,15 @@ ExprPtr Parser::expression(int minimum, unsigned depth) {
         const int level = precedence(op.type);
         if (op.type == T::Equal) {
             const auto* variable = std::get_if<Variable>(&left->node);
-            if (!variable) throw ParseError(op.start, "Invalid assignment target.");
+            auto* index = std::get_if<Index>(&left->node);
+            if (!variable && !index) throw ParseError(op.start, "Invalid assignment target.");
             // Equal precedence on the right lets a = b = c assign b first.
             auto right = expression(level, depth + 1);
-            left = std::make_unique<Expr>(Assignment{variable->name, std::move(right)});
+            if (variable) {
+                left = std::make_unique<Expr>(Assignment{variable->name, std::move(right)});
+            } else {
+                left = std::make_unique<Expr>(IndexedAssignment{std::move(*index), std::move(right)});
+            }
         } else {
             auto right = expression(level + 1, depth + 1);
             left = std::make_unique<Expr>(Binary{std::move(left), op, std::move(right)});
@@ -222,6 +234,18 @@ ExprPtr Parser::prefix(unsigned depth) {
             }
             ++current;
             return std::make_unique<Expr>(Grouping{token.start, std::move(inner)});
+        }
+        case T::LeftBracket: {
+            ArrayLiteral array;
+            if (peek().type != T::RightBracket) {
+                while (true) {
+                    array.elements.push_back(expression(1, depth + 1));
+                    if (peek().type != T::Comma) break;
+                    ++current;
+                }
+            }
+            consume(T::RightBracket, "Expected ']' after array elements.");
+            return std::make_unique<Expr>(std::move(array));
         }
         case T::Identifier:
             return std::make_unique<Expr>(Variable{token});

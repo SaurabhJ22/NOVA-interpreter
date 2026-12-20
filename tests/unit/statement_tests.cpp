@@ -31,7 +31,49 @@ void reject(Environment& scope, std::string_view source, std::string_view reason
 
 void run(std::string_view test) {
     Environment scope;
-    if (test == "for_counter") {
+    if (test == "array_literals") {
+        expect(scope, R"(print([]); print([1+2, "Nova", true, null, [false]]);)",
+               "[]\n[3, Nova, true, null, [false]]\n");
+    } else if (test == "array_index") {
+        expect(scope, "print(-[[1,2],[3,4]][1][0]*2); print([4,5,6][1+1]);", "-6\n6\n");
+    } else if (test == "array_write") {
+        expect(scope, "let a=[[0]]; let b=[1]; print(a[0][0]=b[0]=7); print([a,b]);",
+               "7\n[[[7]], [7]]\n");
+    } else if (test == "array_alias") {
+        expect(scope, "let a=[0]; let b=a; b[0]=5; print(a); print(a==b); print(a==[5]);",
+               "[5]\ntrue\nfalse\n");
+        expect(scope, "b=[]; print(a); print(a!=b);", "[5]\ntrue\n");
+    } else if (test == "array_order") {
+        expect(scope, "let i=0; let a=[i=i+1,i=i+1]; a[i=i-2]=i+5; print(a);", "[5, 2]\n");
+    } else if (test == "array_invalid") {
+        for (const auto* input : {"[1][-1];", "[1][0.5];", "[1][true];", "[1][null];",
+                                  R"([1]["0"];)"}) {
+            reject<RuntimeError>(scope, input, "non-negative integer", 4);
+        }
+        reject<RuntimeError>(scope, "1[0];", "Only arrays", 2);
+        reject<RuntimeError>(scope, "[][0];", "out of bounds", 3);
+        reject<RuntimeError>(scope, "[1][9999999999999999999999];", "out of bounds", 4);
+    } else if (test == "array_failed_write") {
+        expect(scope, "let a=[1];", "");
+        reject<RuntimeError>(scope, "a[1]=7;", "out of bounds", 2);
+        reject<RuntimeError>(scope, "a[-1]=7;", "non-negative integer", 2);
+        expect(scope, "print(a);", "[1]\n");
+    } else if (test == "array_cycles") {
+        expect(scope, "let a=[null]; let b=[a,a];", "");
+        reject<RuntimeError>(scope, "a[0]=a;", "Cyclic", 2);
+        reject<RuntimeError>(scope, "a[0]=b;", "Cyclic", 2);
+        expect(scope, "print(b);", "[[null], [null]]\n");
+    } else if (test == "array_syntax") {
+        reject<ParseError>(scope, "[1,];", "Expected expression", 4);
+        reject<ParseError>(scope, "[1 2];", "Expected ']'", 4);
+        reject<ParseError>(scope, "a[];", "Expected expression", 3);
+        reject<ParseError>(scope, "a[0;", "Expected ']'", 4);
+    } else if (test == "array_depth") {
+        std::ostringstream out;
+        execute(parseProgram(tokenize("let a=[]; for(let i=0;i<300;i=i+1) a=[a]; print(a);")),
+                scope, out);
+        if (out.str().find("[...]") == std::string::npos) throw std::runtime_error("Depth limit");
+    } else if (test == "for_counter") {
         expect(scope, "let i=9; for(let i=0;i<3;i=i+1) print(i); print(i);", "0\n1\n2\n9\n");
         expect(scope, "for(i=0;i<0;i=i+1) print(1/0); print(i);", "0\n");
     } else if (test == "for_continue") {

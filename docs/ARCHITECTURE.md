@@ -25,7 +25,7 @@ The lexer, parser and evaluator report typed exceptions with one-based byte posi
 
 ### Syntax tree and ownership
 
-[Expr](../include/ast.hpp) holds one of six node types in a `std::variant`. A variable keeps its name token. Assignment stores the target name and owns the right-hand expression. A literal stores a value and its source position. A grouping stores the opening parenthesis position and one child. Unary and binary nodes keep their operator token, including its source location, and one or two children.
+[Expr](../include/ast.hpp) holds one of nine node types in a `std::variant`. A variable keeps its name token. Assignment stores the target name and owns the right-hand expression. A literal stores a value and its source position. A grouping stores the opening parenthesis position and one child. Unary and binary nodes keep their operator token, including its source location, and one or two children.
 
 An expression statement or print statement owns the root expression directly. Recursive edges use `std::unique_ptr<Expr>` so each node has a fixed size and each child has one owner. Moving a tree transfers ownership. Destroying the root releases its descendants automatically. The [tree tests](../tests/unit/ast_tests.cpp) construct nodes by hand and inspect them after the source tokens go out of scope.
 
@@ -37,7 +37,7 @@ The parser borrows the token sequence during a call. The returned tree owns its 
 
 ### Scalar values
 
-[Value](../include/value.hpp) is a variant of `std::monostate` (null), `double`, `std::string` and `bool`. A literal owns its value, including any string storage. [formatValue](../src/value.cpp) uses locale-independent numeric conversion. It returns text without performing terminal I/O.
+[Value](../include/value.hpp) is a variant of `std::monostate` (null), `double`, `std::string`, `bool` and a shared array handle. A literal owns its value, including any string storage. [formatValue](../src/value.cpp) uses locale-independent numeric conversion. It returns text without performing terminal I/O.
 
 ### Tree-walk evaluation
 
@@ -55,6 +55,12 @@ Conditional and loop nodes own a condition expression and their nested statement
 
 The parser passes loop context into nested statements. Blocks and branches propagate a control result (normal, break or continue) to the nearest loop. Each loop consumes that result, so an inner break leaves the outer loop running. A dedicated for node keeps the increment separate from the body. Its environment encloses the body and survives across iterations until the loop exits.
 
+### Mutable arrays
+
+The parser attaches each index to the expression on its left before handling binary operators. Indexed assignment owns the target and right-hand expression. The evaluator retains the selected array while evaluating the right-hand side, even if the expression rebinds the original name.
+
+Arrays store vectors of values behind shared pointers. A write of another array checks whether the proposed child can reach the destination. This iterative traversal visits each shared array at most once and prevents ownership cycles. A formatting budget bounds repeated expansion of shared subarrays.
+
 ## Planned execution pipeline
 
 ```text
@@ -67,6 +73,6 @@ The resolver will associate names with lexical scopes and validate returns and l
 
 A function retained across interactive submissions could keep its original tree alive through a shared root. This avoids dangling references at the cost of retaining unused nodes.
 
-The value variant could later include handles to mutable arrays and functions.
+The value variant could later include callable handles.
 
 Closures can create cycles when a captured environment contains the function itself. Shared ownership alone cannot reclaim these cycles. Session-owned storage with non-owning handles would simplify cleanup at shutdown but could retain objects during long sessions. The runtime ownership model remains open.

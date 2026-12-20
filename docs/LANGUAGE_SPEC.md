@@ -19,7 +19,7 @@ Lexical and syntax errors prevent execution of the entire file or pending submis
 
 The library parses one expression ending at the end of input. Statements and semicolons are outside this entry point. From highest to lowest precedence, the supported forms are
 
-1. Literals, identifiers and parenthesized expressions
+1. Literals, identifiers, parenthesized expressions and array indexing
 2. Prefix `!` and `-`
 3. `*`, `/` and `%`
 4. `+` and `-`
@@ -29,7 +29,7 @@ The library parses one expression ending at the end of input. Statements and sem
 8. `||`
 9. `=`
 
-Binary operators group to the left except assignment, which groups to the right and requires a bare identifier as its target. The first syntax error stops parsing. To bound stack use, a single expression permits up to 256 active expression calls and 1,024 infix operators including assignments.
+Binary operators group to the left except assignment, which groups to the right and requires an identifier or indexed element as its target. The first syntax error stops parsing. To bound stack use, a single expression permits up to 256 active expression calls and 1,024 combined infix and indexing operations.
 
 ## Scalar values in the C++ library
 
@@ -146,11 +146,26 @@ Both statements target the innermost loop. The parser rejects them outside a loo
 
 `break;` exits immediately without running the increment. In a while loop, `continue;` jumps to the condition check.
 
+### Arrays
+
+    let items = [];
+    let values = [1, "Nova", true, null];
+    let matrix = [[1, 2], [3, 4]];
+    let row = matrix[1];
+    row[0] = 30;
+    print(matrix); // [[1, 2], [30, 4]]
+
+Array elements are evaluated from left to right. Indexes start at zero and must be non-negative whole numbers smaller than the length. Reading or writing an invalid index raises a runtime error. Indexed assignment evaluates the target and index once before the right side and returns the assigned value.
+
+Assignment shares the same mutable array. Equality compares array identity, so two separate empty arrays compare unequal. A write that would create a direct or indirect cycle raises an error before storing the new element.
+
+Printing uses brackets and comma-separated values. Strings display without quotes. The formatter uses an ellipsis beyond 256 nested arrays or 100,000 expanded elements to bound repeated expansion.
+
 ## Planned language extensions
 
 ### Additional runtime types
 
-Arrays and callable values are planned. Their equality rules remain open.
+Callable values are planned. Array utilities `len`, `push` and `pop` will be introduced with the standard library.
 
 ### Operator Precedence
 
@@ -198,46 +213,6 @@ Support basic escape sequences:
 - Carriage return.
 
 Report invalid escape sequences and unterminated strings.
-
-### Arrays
-
-Support array literals:
-
-    let numbers = [10, 20, 30, 40];
-
-Support zero-based indexing:
-
-    print(numbers[0]);
-
-Support element reassignment:
-
-    numbers[1] = 99;
-
-Support empty arrays:
-
-    let items = [];
-
-Support nested arrays:
-
-    let matrix = [[1, 2], [3, 4]];
-
-    print(matrix[1][0]);
-
-Support arrays containing different runtime types.
-
-Support useful operations through built-in functions:
-
-    len(numbers);
-    push(numbers, 50);
-    pop(numbers);
-
-Use reference semantics for mutable arrays and document aliasing behavior.
-
-Validate array indexes.
-
-Reject negative, fractional, non-numeric and out-of-bounds indexes.
-
-Array formatting must handle cycles safely. Whether cyclic arrays are permitted remains open.
 
 ### User-Defined Functions
 

@@ -5,7 +5,7 @@
 
 namespace nova {
 
-std::string formatValue(const Value& value) {
+static std::string formatScalar(const Value& value) {
     if (std::holds_alternative<std::monostate>(value)) {
         return "null";
     }
@@ -29,6 +29,41 @@ std::string formatValue(const Value& value) {
         throw std::runtime_error("Cannot format number.");
     }
     return std::string(buffer, result.ptr);
+}
+
+namespace {
+void appendValue(std::string& result, const Value& value, unsigned depth, unsigned& remaining) {
+    const auto* array = std::get_if<ArrayPtr>(&value);
+    if (!array) {
+        result += formatScalar(value);
+        return;
+    }
+    if (depth >= 256) {
+        result += "[...]";
+        return;
+    }
+    result += '[';
+    bool first = true;
+    for (const auto& element : (*array)->elements) {
+        if (!first) result += ", ";
+        first = false;
+        if (remaining == 0) {
+            result += "...";
+            break;
+        }
+        --remaining;
+        appendValue(result, element, depth + 1, remaining);
+    }
+    result += ']';
+}
+} // namespace
+
+std::string formatValue(const Value& value) {
+    // Repeated aliases can expand exponentially even when no cycles exist.
+    unsigned remaining = 100000;
+    std::string result;
+    appendValue(result, value, 0, remaining);
+    return result;
 }
 
 } // namespace nova
