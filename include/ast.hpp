@@ -69,8 +69,12 @@ struct LetStmt {
 struct Block;
 struct IfStmt;
 struct WhileStmt;
+struct ForStmt;
+struct BreakStmt {};
+struct ContinueStmt {};
 using Stmt = std::variant<ExpressionStmt, PrintStmt, LetStmt, std::unique_ptr<Block>,
-                          std::unique_ptr<IfStmt>, std::unique_ptr<WhileStmt>>;
+                          std::unique_ptr<IfStmt>, std::unique_ptr<WhileStmt>,
+                          std::unique_ptr<ForStmt>, BreakStmt, ContinueStmt>;
 using Program = std::vector<Stmt>;
 
 struct Block {
@@ -87,6 +91,14 @@ struct IfStmt {
 struct WhileStmt {
     Token keyword;
     Expr condition;
+    Stmt body;
+};
+
+struct ForStmt {
+    Token keyword;
+    std::optional<Stmt> initializer;
+    ExprPtr condition;
+    ExprPtr increment;
     Stmt body;
 };
 

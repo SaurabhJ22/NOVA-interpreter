@@ -50,7 +50,7 @@ public:
     Program program() {
         Program result;
         while (current < tokens.size() - 1) {
-            result.push_back(statement(0));
+            result.push_back(statement(0, false));
         }
         return result;
     }
@@ -74,31 +74,44 @@ private:
         return tokens[current++];
     }
 
-    Stmt statement(unsigned depth);
-    Stmt body(unsigned depth);
+    Stmt statement(unsigned depth, bool inLoop);
+    Stmt body(unsigned depth, bool inLoop);
+    Stmt declarationOrExpression();
+    Stmt forLoop(unsigned depth);
     ExprPtr expression(int minimum, unsigned depth);
     ExprPtr prefix(unsigned depth);
 };
 
-Stmt Parser::body(unsigned depth) {
+Stmt Parser::body(unsigned depth, bool inLoop) {
     if (peek().type == T::Let) {
         throw ParseError(peek().start, "Enclose a declaration in a block.");
     }
-    return statement(depth + 1);
+    return statement(depth + 1, inLoop);
 }
 
-Stmt Parser::statement(unsigned depth) {
+Stmt Parser::statement(unsigned depth, bool inLoop) {
     operators = 0;
     const auto type = peek().type;
-    if (depth >= 128 && (type == T::LeftBrace || type == T::If || type == T::While)) {
+    const bool nested = type == T::LeftBrace || type == T::If || type == T::While || type == T::For;
+    if (depth >= 128 && nested) {
         throw ParseError(peek().start, "Statement nesting limit exceeded.");
+    }
+    if (type == T::For) return forLoop(depth);
+    if (type == T::Break || type == T::Continue) {
+        const Token& keyword = tokens[current++];
+        if (!inLoop) {
+            throw ParseError(keyword.start, "'" + keyword.lexeme + "' outside a loop.");
+        }
+        consume(T::Semicolon, "Expected ';' after loop control.");
+        if (type == T::Break) return BreakStmt{};
+        return ContinueStmt{};
     }
     if (type == T::If || type == T::While) {
         const Token& keyword = tokens[current++];
         consume(T::LeftParen, "Expected '(' before condition.");
         auto condition = expression(1, 0);
         consume(T::RightParen, "Expected ')' after condition.");
-        auto branch = body(depth);
+        auto branch = body(depth, inLoop || type == T::While);
         if (type == T::While) {
             return std::make_unique<WhileStmt>(WhileStmt{
                 keyword, std::move(*condition), std::move(branch)});
@@ -106,7 +119,7 @@ Stmt Parser::statement(unsigned depth) {
         std::optional<Stmt> alternative;
         if (peek().type == T::Else) {
             ++current;
-            alternative = body(depth);
+            alternative = body(depth, inLoop);
         }
         return std::make_unique<IfStmt>(IfStmt{
             keyword, std::move(*condition), std::move(branch), std::move(alternative)});
@@ -115,20 +128,12 @@ Stmt Parser::statement(unsigned depth) {
         ++current;
         auto block = std::make_unique<Block>();
         while (peek().type != T::RightBrace && peek().type != T::End) {
-            block->statements.push_back(statement(depth + 1));
+            block->statements.push_back(statement(depth + 1, inLoop));
         }
         consume(T::RightBrace, "Expected '}' after block.");
         return block;
     }
 
-    if (peek().type == T::Let) {
-        ++current;
-        const Token& name = consume(T::Identifier, "Expected variable name.");
-        consume(T::Equal, "Expected '=' after variable name.");
-        auto initializer = expression(1, 0);
-        consume(T::Semicolon, "Expected ';' after declaration.");
-        return LetStmt{name, std::move(*initializer)};
-    }
     if (peek().type == T::Print) {
         const Position keyword = tokens[current++].start;
         consume(T::LeftParen, "Expected '(' after print.");
@@ -138,6 +143,42 @@ Stmt Parser::statement(unsigned depth) {
         return PrintStmt{keyword, std::move(*value)};
     }
 
+    return declarationOrExpression();
+}
+
+Stmt Parser::forLoop(unsigned depth) {
+    const Token& keyword = tokens[current++];
+    consume(T::LeftParen, "Expected '(' after for.");
+    std::optional<Stmt> initializer;
+    if (peek().type == T::Semicolon) {
+        ++current;
+    } else {
+        initializer = declarationOrExpression();
+    }
+
+    operators = 0;
+    ExprPtr condition;
+    if (peek().type != T::Semicolon) condition = expression(1, 0);
+    consume(T::Semicolon, "Expected ';' after loop condition.");
+
+    operators = 0;
+    ExprPtr increment;
+    if (peek().type != T::RightParen) increment = expression(1, 0);
+    consume(T::RightParen, "Expected ')' after for clauses.");
+    return std::make_unique<ForStmt>(ForStmt{
+        keyword, std::move(initializer), std::move(condition), std::move(increment),
+        body(depth, true)});
+}
+
+Stmt Parser::declarationOrExpression() {
+    if (peek().type == T::Let) {
+        ++current;
+        const Token& name = consume(T::Identifier, "Expected variable name.");
+        consume(T::Equal, "Expected '=' after variable name.");
+        auto initializer = expression(1, 0);
+        consume(T::Semicolon, "Expected ';' after declaration.");
+        return LetStmt{name, std::move(*initializer)};
+    }
     auto value = expression(1, 0);
     consume(T::Semicolon, "Expected ';' after expression.");
     return ExpressionStmt{std::move(*value)};

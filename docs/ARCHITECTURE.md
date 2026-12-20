@@ -53,13 +53,15 @@ An [environment](../include/environment.hpp) stores bindings in a hash map. Each
 
 Conditional and loop nodes own a condition expression and their nested statements. The parser completes the inner statement before checking for an optional else branch. The interpreter evaluates only the selected branch and checks each while condition again after its body completes. Iterations reuse the same syntax tree. A braced loop body creates a new local environment on each pass.
 
+The parser passes loop context into nested statements. Blocks and branches propagate a control result (normal, break or continue) to the nearest loop. Each loop consumes that result, so an inner break leaves the outer loop running. A dedicated for node keeps the increment separate from the body. Its environment encloses the body and survives across iterations until the loop exits.
+
 ## Planned execution pipeline
 
 ```text
 Source → Lexer → Tokens → Parser → Syntax tree → Resolver → Interpreter → Output
 ```
 
-The resolver will associate names with lexical scopes and check where loop control and returns are valid. The interpreter will extend expression evaluation with callable objects for user functions and built-ins.
+The resolver will associate names with lexical scopes and validate returns and loop control across function boundaries. The interpreter will extend expression evaluation with callable objects for user functions and built-ins.
 
 ### Ownership and lifetime
 

@@ -101,7 +101,11 @@ bool conditionHolds(const Expr& condition, const Token& keyword, Environment& sc
     throw RuntimeError(keyword.start, "Expected boolean condition for '" + keyword.lexeme + "'.");
 }
 
-void executeStatement(const Stmt& statement, Environment& scope, std::ostream& output) {
+enum class Flow { Normal, Break, Continue };
+
+Flow executeSequence(const Program& program, Environment& scope, std::ostream& output);
+
+Flow executeStatement(const Stmt& statement, Environment& scope, std::ostream& output) {
     if (const auto* declaration = std::get_if<LetStmt>(&statement)) {
         const auto& name = declaration->name;
         // Reject duplicates before an initializer can change other bindings.
@@ -115,27 +119,47 @@ void executeStatement(const Stmt& statement, Environment& scope, std::ostream& o
         evaluate(expr->expression, scope);
     } else if (const auto* block = std::get_if<std::unique_ptr<Block>>(&statement)) {
         Environment local(&scope);
-        execute((*block)->statements, local, output);
+        return executeSequence((*block)->statements, local, output);
     } else if (const auto* branch = std::get_if<std::unique_ptr<IfStmt>>(&statement)) {
         const auto& choice = **branch;
         if (conditionHolds(choice.condition, choice.keyword, scope)) {
-            executeStatement(choice.thenBranch, scope, output);
+            return executeStatement(choice.thenBranch, scope, output);
         } else if (choice.elseBranch) {
-            executeStatement(*choice.elseBranch, scope, output);
+            return executeStatement(*choice.elseBranch, scope, output);
+        }
+    } else if (std::holds_alternative<BreakStmt>(statement)) {
+        return Flow::Break;
+    } else if (std::holds_alternative<ContinueStmt>(statement)) {
+        return Flow::Continue;
+    } else if (const auto* node = std::get_if<std::unique_ptr<WhileStmt>>(&statement)) {
+        const auto& loop = **node;
+        while (conditionHolds(loop.condition, loop.keyword, scope)) {
+            if (executeStatement(loop.body, scope, output) == Flow::Break) break;
         }
     } else {
-        const auto& loop = *std::get<std::unique_ptr<WhileStmt>>(statement);
-        while (conditionHolds(loop.condition, loop.keyword, scope)) {
-            executeStatement(loop.body, scope, output);
+        const auto& loop = *std::get<std::unique_ptr<ForStmt>>(statement);
+        Environment local(&scope);
+        if (loop.initializer) executeStatement(*loop.initializer, local, output);
+        while (!loop.condition || conditionHolds(*loop.condition, loop.keyword, local)) {
+            if (executeStatement(loop.body, local, output) == Flow::Break) break;
+            // Both normal completion and continue advance the loop counter.
+            if (loop.increment) evaluate(*loop.increment, local);
         }
     }
+    return Flow::Normal;
+}
+
+Flow executeSequence(const Program& program, Environment& scope, std::ostream& output) {
+    for (const auto& statement : program) {
+        const Flow flow = executeStatement(statement, scope, output);
+        if (flow != Flow::Normal) return flow;
+    }
+    return Flow::Normal;
 }
 } // namespace
 
 void execute(const Program& program, Environment& scope, std::ostream& output) {
-    for (const auto& statement : program) {
-        executeStatement(statement, scope, output);
-    }
+    executeSequence(program, scope, output);
 }
 
 } // namespace nova

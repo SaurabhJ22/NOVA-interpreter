@@ -1,6 +1,6 @@
 # Nova
 
-Nova is a tree-walk interpreter in development for a small, dynamically typed language. The C++17 library supports tokenization, expression evaluation, variable declarations, assignment, printing, nested blocks, conditionals and while loops. Run a source file or enter statements interactively in a terminal.
+Nova is a tree-walk interpreter in development for a small, dynamically typed language. The C++17 library supports tokenization, expression evaluation, variable declarations, assignment, printing, nested blocks, conditionals, `while` and `for` loops, `break` and `continue`. Run a source file or enter statements interactively in a terminal.
 
 ## Features and architecture
 
@@ -32,6 +32,8 @@ Run the [Fibonacci example](examples/fibonacci.nova) from the project root.
 ```
 
 It prints the first ten terms, from 0 through 34, one per line. Use `./build/nova --help` for options or `./build/nova --version` for the development version.
+
+Run `./build/nova examples/loops.nova` to try [loop control](examples/loops.nova). The loop skips 3 and stops before 7, printing 0, 1, 2, 4, 5 and 6 on separate lines.
 
 ### Interactive session
 

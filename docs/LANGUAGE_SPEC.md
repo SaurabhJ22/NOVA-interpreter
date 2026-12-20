@@ -116,6 +116,36 @@ Conditions must be parenthesized and evaluate to a boolean. Only the selected br
 
 The condition is checked before each iteration, including the first. Each execution of a braced body creates a fresh scope. A non-boolean condition raises a runtime error at the controlling keyword.
 
+### For Loops
+
+    for (let i = 0; i < 5; i = i + 1) {
+        print(i);
+    }
+
+The initializer runs once. A variable declared there belongs to the loop and is visible in its condition, increment and body. Its binding disappears when the loop exits. An assignment initializer can update an existing outer binding.
+
+All three clauses are optional. Both semicolons are required. An omitted condition acts as true. An explicit condition must evaluate to a boolean.
+
+The increment runs after a completed iteration and after `continue`, before the next condition check.
+
+### Break and Continue
+
+    for (let i = 0; i < 10; i = i + 1) {
+        if (i == 3) {
+            continue;
+        }
+
+        if (i == 7) {
+            break;
+        }
+
+        print(i);
+    }
+
+Both statements target the innermost loop. The parser rejects them outside a loop, even in unreachable code.
+
+`break;` exits immediately without running the increment. In a while loop, `continue;` jumps to the condition check.
+
 ## Planned language extensions
 
 ### Additional runtime types
@@ -141,34 +171,6 @@ Assignment must be right-associative.
 Ordinary binary arithmetic operators must be left-associative.
 
 Reject invalid assignment targets.
-
-### For Loops
-
-    for (let i = 0; i < 5; i = i + 1) {
-        print(i);
-    }
-
-The scope of initializer variables remains an open design question.
-
-Ensure continue executes the increment expression before the next condition check.
-
-### Break and Continue
-
-    for (let i = 0; i < 10; i = i + 1) {
-        if (i == 3) {
-            continue;
-        }
-
-        if (i == 7) {
-            break;
-        }
-
-        print(i);
-    }
-
-Reject break and continue outside valid loop contexts.
-
-A function declared or called inside a loop must not incorrectly break or continue its caller's loop.
 
 ### Comments
 

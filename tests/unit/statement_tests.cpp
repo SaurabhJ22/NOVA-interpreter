@@ -31,7 +31,63 @@ void reject(Environment& scope, std::string_view source, std::string_view reason
 
 void run(std::string_view test) {
     Environment scope;
-    if (test == "branches") {
+    if (test == "for_counter") {
+        expect(scope, "let i=9; for(let i=0;i<3;i=i+1) print(i); print(i);", "0\n1\n2\n9\n");
+        expect(scope, "for(i=0;i<0;i=i+1) print(1/0); print(i);", "0\n");
+    } else if (test == "for_continue") {
+        expect(scope, R"(
+            let i=0;
+            for(;i<6;i=i+1) {
+                if(i==1) {continue;}
+                if(i==4) break;
+                print(i);
+            }
+            print(i);)", "0\n2\n3\n4\n");
+    } else if (test == "while_control") {
+        expect(scope, R"(
+            let n=0;
+            while(true) {
+                n=n+1;
+                if(n<3) continue;
+                print(n);
+                break;
+            })", "3\n");
+    } else if (test == "for_optional") {
+        expect(scope, "let i=0; for(;;){i=i+1; if(i==2) break;} print(i);", "2\n");
+        expect(scope, "for(;i>0;) i=i-1; print(i);", "0\n");
+    } else if (test == "mixed_loops") {
+        expect(scope, R"(
+            for(let i=0;i<2;i=i+1) {
+                let j=0;
+                while(j<5) {
+                    j=j+1;
+                    if(j==1) continue;
+                    if(j==3) break;
+                    print(i*10+j);
+                }
+                print(i);
+            })", "2\n0\n12\n1\n");
+    } else if (test == "for_scope") {
+        expect(scope, R"(
+            let x=9;
+            for(let i=0;i<3;i=i+1) {
+                {let x=i; if(i==0) continue; break;}
+            }
+            print(x);)", "9\n");
+        reject<RuntimeError>(scope, "print(i);", "Undefined", 7);
+        reject<RuntimeError>(scope, "for(let x=0;;x=1/0) {}", "Division", 17);
+        expect(scope, "print(x);", "9\n");
+    } else if (test == "invalid_control") {
+        reject<ParseError>(scope, "break;", "outside a loop", 1);
+        reject<ParseError>(scope, "if(false) {continue;}", "outside a loop", 12);
+        reject<ParseError>(scope, "while(false) {}\n break;", "outside a loop", 2, 2);
+        reject<ParseError>(scope, "for(;;){break}", "Expected ';'", 14);
+    } else if (test == "invalid_for") {
+        reject<RuntimeError>(scope, "for(;1;) break;", "boolean condition", 1);
+        reject<ParseError>(scope, "for(;true) {}", "Expected ';'", 10);
+        reject<ParseError>(scope, "for(;;1 {}", "Expected ')'", 9);
+        reject<ParseError>(scope, "for(;;) let x=1;", "block", 9);
+    } else if (test == "branches") {
         expect(scope, "if(false) print(1/0); if(true) print(1); else print(1/0);", "1\n");
         expect(scope, "if(false) {} else if(2>1) {print(2);} else print(3);", "2\n");
     } else if (test == "nested_if") {
