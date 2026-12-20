@@ -11,6 +11,7 @@ class RuntimeError : public std::runtime_error {
 public:
     RuntimeError(Position position, const std::string& message);
     Position position;
+    std::shared_ptr<const std::string> source;
 };
 
 Value evaluate(const Expr& expression);

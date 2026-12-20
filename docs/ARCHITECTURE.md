@@ -25,7 +25,7 @@ The lexer, parser and evaluator report typed exceptions with one-based byte posi
 
 ### Syntax tree and ownership
 
-[Expr](../include/ast.hpp) holds one of nine node types in a `std::variant`. A variable keeps its name token. Assignment stores the target name and owns the right-hand expression. A literal stores a value and its source position. A grouping stores the opening parenthesis position and one child. Unary and binary nodes keep their operator token, including its source location, and one or two children.
+[Expr](../include/ast.hpp) holds one of ten node types in a `std::variant`. A variable keeps its name token. Assignment stores the target name and owns the right-hand expression. A literal stores a value and its source position. A grouping stores the opening parenthesis position and one child. Unary and binary nodes keep their operator token, including its source location, and one or two children.
 
 An expression statement or print statement owns the root expression directly. Recursive edges use `std::unique_ptr<Expr>` so each node has a fixed size and each child has one owner. Moving a tree transfers ownership. Destroying the root releases its descendants automatically. The [tree tests](../tests/unit/ast_tests.cpp) construct nodes by hand and inspect them after the source tokens go out of scope.
 
@@ -37,7 +37,7 @@ The parser borrows the token sequence during a call. The returned tree owns its 
 
 ### Scalar values
 
-[Value](../include/value.hpp) is a variant of `std::monostate` (null), `double`, `std::string`, `bool` and a shared array handle. A literal owns its value, including any string storage. [formatValue](../src/value.cpp) uses locale-independent numeric conversion. It returns text without performing terminal I/O.
+[Value](../include/value.hpp) is a variant of `std::monostate` (null), `double`, `std::string`, `bool` and shared array or function handles. A literal owns its value, including any string storage. [formatValue](../src/value.cpp) uses locale-independent numeric conversion. It returns text without performing terminal I/O.
 
 ### Tree-walk evaluation
 
@@ -47,7 +47,7 @@ The parser borrows the token sequence during a call. The returned tree owns its 
 
 The parser builds a complete vector of statements before execution begins. Each block owns a nested vector. The interpreter walks statements in order and sends print output to the caller's stream.
 
-An [environment](../include/environment.hpp) stores bindings in a hash map. Each block creates a local environment with a non-owning pointer to the enclosing scope. The caller remains alive throughout the block. Lookup walks outward to the nearest binding for both reads and writes. Passing the current environment by reference keeps the caller's scope intact when an exception unwinds a block. This lifetime model will need extension for escaping closures.
+An [environment](../include/environment.hpp) stores bindings in a hash map. Each block creates a local environment with a non-owning pointer to the enclosing scope. The caller remains alive throughout the block. Lookup walks outward to the nearest binding for both reads and writes. Passing the current environment by reference keeps the caller's scope intact when an exception unwinds a block.
 
 ### Control flow
 
@@ -61,18 +61,14 @@ The parser attaches each index to the expression on its left before handling bin
 
 Arrays store vectors of values behind shared pointers. A write of another array checks whether the proposed child can reach the destination. This iterative traversal visits each shared array at most once and prevents ownership cycles. A formatting budget bounds repeated expansion of shared subarrays.
 
-## Planned execution pipeline
+## Functions and lexical resolution
 
-```text
-Source → Lexer → Tokens → Parser → Syntax tree → Resolver → Interpreter → Output
-```
+The parser builds a call node with a callee and ordered argument expressions. Calls and indexes can chain. Function declarations own immutable syntax through shared pointers. Definitions in the same input share source text for diagnostics after the input buffer is gone.
 
-The resolver will associate names with lexical scopes and validate returns and loop control across function boundaries. The interpreter will extend expression evaluation with callable objects for user functions and built-ins.
+A [function value](../include/function.hpp) holds the declaration and a map of captured bindings. The interpreter resolves local names at declaration time by copying the visible binding map from inner to outer scopes. Each entry shares a mutable cell. Later declarations cannot change the chosen binding, while assignment changes the value seen by all closures sharing that cell. Global names are looked up at call time.
 
-### Ownership and lifetime
+Each invocation creates a frame for parameters and local declarations. Lookup checks this frame, then the captured cells, then globals. Caller locals are never part of this chain. A return transfers its value directly to the call boundary, unwinding intermediate blocks and loops. Scope guards restore the call depth and output stream on errors.
 
-A function retained across interactive submissions could keep its original tree alive through a shared root. This avoids dangling references at the cost of retaining unused nodes.
+### Lifetime limits
 
-The value variant could later include callable handles.
-
-Closures can create cycles when a captured environment contains the function itself. Shared ownership alone cannot reclaim these cycles. Session-owned storage with non-owning handles would simplify cleanup at shutdown but could retain objects during long sessions. The runtime ownership model remains open.
+Capturing all visible local bindings simplifies lexical resolution but can retain unused data. A nested function may capture its own binding, including through arrays. The session keeps weak references to local functions and clears their captures on teardown. Cycles can remain allocated during a long session. Function values belong to their originating session. The interpreter has no garbage collector.

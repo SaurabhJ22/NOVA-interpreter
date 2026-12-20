@@ -1,4 +1,5 @@
 #include "value.hpp"
+#include "function.hpp"
 
 #include <charconv>
 #include <stdexcept>
@@ -16,6 +17,9 @@ static std::string formatScalar(const Value& value) {
         return *flag ? "true" : "false";
     }
 
+    if (const auto* fn = std::get_if<FunctionPtr>(&value)) {
+        return "<fun " + (*fn)->declaration->name.lexeme + ">";
+    }
     const double number = std::get<double>(value);
     if (number == 0) {
         return "0"; // Display both signs of zero consistently.

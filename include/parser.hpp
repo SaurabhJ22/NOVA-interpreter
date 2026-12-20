@@ -2,6 +2,7 @@
 
 #include "ast.hpp"
 #include <stdexcept>
+#include <string_view>
 #include <vector>
 
 namespace nova {
@@ -15,6 +16,6 @@ public:
 
 // Consume exactly one expression followed by the lexer's End token.
 Expr parseExpression(const std::vector<Token>& tokens);
-Program parseProgram(const std::vector<Token>& tokens);
+Program parseProgram(const std::vector<Token>& tokens, std::string_view source = {});
 
 } // namespace nova

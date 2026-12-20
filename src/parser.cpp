@@ -40,7 +40,8 @@ double number(const Token& token) {
 
 class Parser {
 public:
-    explicit Parser(const std::vector<Token>& tokens) : tokens(tokens) {
+    explicit Parser(const std::vector<Token>& tokens, std::string_view source = {})
+        : tokens(tokens), source(source) {
         if (tokens.empty() || tokens.back().type != T::End) {
             throw ParseError(tokens.empty() ? Position{} : tokens.back().start,
                              "Missing end token.");
@@ -65,8 +66,11 @@ public:
 
 private:
     const std::vector<Token>& tokens;
+    std::string_view source;
+    std::shared_ptr<const std::string> functionSource;
     std::size_t current = 0;
     unsigned operators = 0;
+    unsigned functionDepth = 0;
 
     const Token& peek() const { return tokens[current]; }
     const Token& consume(T type, const char* message) {
@@ -78,12 +82,13 @@ private:
     Stmt body(unsigned depth, bool inLoop);
     Stmt declarationOrExpression();
     Stmt forLoop(unsigned depth);
+    Stmt function(unsigned depth);
     ExprPtr expression(int minimum, unsigned depth);
     ExprPtr prefix(unsigned depth);
 };
 
 Stmt Parser::body(unsigned depth, bool inLoop) {
-    if (peek().type == T::Let) {
+    if (peek().type == T::Let || peek().type == T::Fun) {
         throw ParseError(peek().start, "Enclose a declaration in a block.");
     }
     return statement(depth + 1, inLoop);
@@ -92,9 +97,19 @@ Stmt Parser::body(unsigned depth, bool inLoop) {
 Stmt Parser::statement(unsigned depth, bool inLoop) {
     operators = 0;
     const auto type = peek().type;
-    const bool nested = type == T::LeftBrace || type == T::If || type == T::While || type == T::For;
+    const bool nested = type == T::LeftBrace || type == T::If || type == T::While ||
+                        type == T::For || type == T::Fun;
     if (depth >= 128 && nested) {
         throw ParseError(peek().start, "Statement nesting limit exceeded.");
+    }
+    if (type == T::Fun) return function(depth);
+    if (type == T::Return) {
+        const auto& keyword = tokens[current++];
+        if (!functionDepth) throw ParseError(keyword.start, "Return outside a function.");
+        ExprPtr result;
+        if (peek().type != T::Semicolon) result = expression(1, 0);
+        consume(T::Semicolon, "Expected ';' after return.");
+        return ReturnStmt{std::move(result)};
     }
     if (type == T::For) return forLoop(depth);
     if (type == T::Break || type == T::Continue) {
@@ -146,6 +161,40 @@ Stmt Parser::statement(unsigned depth, bool inLoop) {
     return declarationOrExpression();
 }
 
+Stmt Parser::function(unsigned depth) {
+    ++current;
+    const Token& name = consume(T::Identifier, "Expected function name.");
+    consume(T::LeftParen, "Expected '(' after function name.");
+    std::vector<Token> parameters;
+    if (peek().type != T::RightParen) {
+        while (true) {
+            const auto& param = consume(T::Identifier, "Expected parameter name.");
+            for (const auto& previous : parameters) {
+                if (previous.lexeme == param.lexeme) {
+                    throw ParseError(param.start, "Duplicate parameter '" + param.lexeme + "'.");
+                }
+            }
+            parameters.push_back(param);
+            if (peek().type != T::Comma) break;
+            ++current;
+        }
+    }
+    consume(T::RightParen, "Expected ')' after parameters.");
+    consume(T::LeftBrace, "Expected '{' before function body.");
+    ++functionDepth;
+    Program statements;
+    while (peek().type != T::RightBrace && peek().type != T::End) {
+        // Loop control never crosses a function boundary.
+        statements.push_back(statement(depth + 1, false));
+    }
+    --functionDepth;
+    consume(T::RightBrace, "Expected '}' after function body.");
+    // All functions in one submission share the original text for later diagnostics.
+    if (!source.empty() && !functionSource) functionSource = std::make_shared<std::string>(source);
+    return std::make_shared<const FunctionStmt>(
+        FunctionStmt{name, std::move(parameters), std::move(statements), functionSource});
+}
+
 Stmt Parser::forLoop(unsigned depth) {
     const Token& keyword = tokens[current++];
     consume(T::LeftParen, "Expected '(' after for.");
@@ -189,9 +238,22 @@ ExprPtr Parser::expression(int minimum, unsigned depth) {
         throw ParseError(peek().start, "Expression nesting limit exceeded.");
     }
     auto left = prefix(depth);
-    while (peek().type == T::LeftBracket) {
+    while (peek().type == T::LeftBracket || peek().type == T::LeftParen) {
         const Token& bracket = tokens[current++];
         if (++operators > 1024) throw ParseError(bracket.start, "Operator limit exceeded.");
+        if (bracket.type == T::LeftParen) {
+            std::vector<ExprPtr> arguments;
+            if (peek().type != T::RightParen) {
+                while (true) {
+                    arguments.push_back(expression(1, depth + 1));
+                    if (peek().type != T::Comma) break;
+                    ++current;
+                }
+            }
+            consume(T::RightParen, "Expected ')' after arguments.");
+            left = std::make_unique<Expr>(Call{std::move(left), bracket, std::move(arguments)});
+            continue;
+        }
         auto index = expression(1, depth + 1);
         consume(T::RightBracket, "Expected ']' after index.");
         left = std::make_unique<Expr>(Index{std::move(left), bracket, std::move(index)});
@@ -270,8 +332,8 @@ Expr parseExpression(const std::vector<Token>& tokens) {
     return Parser(tokens).parse();
 }
 
-Program parseProgram(const std::vector<Token>& tokens) {
-    return Parser(tokens).program();
+Program parseProgram(const std::vector<Token>& tokens, std::string_view source) {
+    return Parser(tokens, source).program();
 }
 
 } // namespace nova

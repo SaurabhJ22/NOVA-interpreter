@@ -1,6 +1,6 @@
 #include "interpreter.hpp"
 #include <cmath>
-#include <ostream>
+#include <iostream>
 #include <unordered_set>
 
 namespace nova {
@@ -12,6 +12,8 @@ RuntimeError::RuntimeError(Position position, const std::string& message)
 
 namespace {
 using T = TokenType;
+struct ReturnValue { Value value; };
+Value invoke(const Call& call, Environment& scope);
 
 bool boolean(const Value& value, const Token& op) {
     if (const auto* flag = std::get_if<bool>(&value)) return *flag;
@@ -150,6 +152,7 @@ Value evaluate(const Expr& expression, Environment& scope) {
         target.array->elements[target.offset] = value;
         return value;
     }
+    if (const auto* call = std::get_if<Call>(&node)) return invoke(*call, scope);
     const auto& assignment = std::get<Assignment>(node);
     auto& target = scope.lookup(assignment.name);
     target = evaluate(*assignment.value, scope);
@@ -168,7 +171,11 @@ enum class Flow { Normal, Break, Continue };
 Flow executeSequence(const Program& program, Environment& scope, std::ostream& output);
 
 Flow executeStatement(const Stmt& statement, Environment& scope, std::ostream& output) {
-    if (const auto* declaration = std::get_if<LetStmt>(&statement)) {
+    if (const auto* function = std::get_if<std::shared_ptr<const FunctionStmt>>(&statement)) {
+        scope.defineFunction(*function);
+    } else if (const auto* result = std::get_if<ReturnStmt>(&statement)) {
+        throw ReturnValue{result->value ? evaluate(*result->value, scope) : Value{}};
+    } else if (const auto* declaration = std::get_if<LetStmt>(&statement)) {
         const auto& name = declaration->name;
         // Reject duplicates before an initializer can change other bindings.
         if (scope.containsLocal(name)) {
@@ -218,9 +225,51 @@ Flow executeSequence(const Program& program, Environment& scope, std::ostream& o
     }
     return Flow::Normal;
 }
+struct CallGuard {
+    unsigned& depth;
+    explicit CallGuard(unsigned& depth) : depth(depth) { ++depth; }
+    ~CallGuard() { --depth; }
+};
+
+Value invoke(const Call& call, Environment& scope) {
+    const auto callee = evaluate(*call.callee, scope);
+    const auto* function = std::get_if<FunctionPtr>(&callee);
+    const auto position = call.paren.start;
+    if (!function) throw RuntimeError(position, "Value is not callable.");
+
+    const auto& declaration = *(*function)->declaration;
+    const auto count = declaration.parameters.size();
+    if (call.arguments.size() != count) {
+        throw RuntimeError(position, "Expected " + std::to_string(count) +
+                           " arguments, got " + std::to_string(call.arguments.size()) + ".");
+    }
+    auto& global = scope.globals();
+    if (global.callDepth >= 64) throw RuntimeError(position, "Call depth limit exceeded.");
+    CallGuard guard(global.callDepth);
+    Environment frame(global, (*function)->captures);
+    for (std::size_t i = 0; i < count; ++i) {
+        frame.define(declaration.parameters[i], evaluate(*call.arguments[i], scope));
+    }
+    try {
+        executeSequence(declaration.body, frame, global.output ? *global.output : std::cout);
+    } catch (RuntimeError& error) {
+        if (!error.source) error.source = declaration.source;
+        throw;
+    } catch (const ReturnValue& result) {
+        return result.value;
+    }
+    return {};
+}
 } // namespace
 
 void execute(const Program& program, Environment& scope, std::ostream& output) {
+    auto& global = scope.globals();
+    struct OutputGuard {
+        Environment& global;
+        std::ostream* previous;
+        ~OutputGuard() { global.output = previous; }
+    } guard{global, global.output};
+    global.output = &output;
     executeSequence(program, scope, output);
 }
 

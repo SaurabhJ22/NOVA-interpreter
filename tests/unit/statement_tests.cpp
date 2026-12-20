@@ -31,7 +31,78 @@ void reject(Environment& scope, std::string_view source, std::string_view reason
 
 void run(std::string_view test) {
     Environment scope;
-    if (test == "array_literals") {
+    if (test == "closure_cleanup") {
+        std::weak_ptr<Function> retained;
+        {
+            Environment session;
+            expect(session, "fun make(){fun f(){return f;}return f;} let fn=make();", "");
+            const auto value = evaluate(parseExpression(tokenize("fn")), session);
+            retained = std::get<FunctionPtr>(value);
+        }
+        if (!retained.expired()) throw std::runtime_error("Closure survived session teardown");
+    } else if (test == "capture") {
+        expect(scope, R"(
+            fun pair(n){
+                fun inc(){n=n+1;}
+                fun read(){return n;}
+                return [inc,read];
+            }
+            let a=pair(0); let b=pair(10);
+            a[0](); a[0](); b[0]();
+            print(a[1]()); print(b[1]());)", "2\n11\n");
+    } else if (test == "lexical") {
+        expect(scope, R"(
+            let x="global";
+            fun read(){return x;}
+            fun caller(x){return read();}
+            print(caller("caller"));
+            {fun show(){print(x);} show(); let x="local"; show();}
+            fun outer(x){fun mid(){fun inner(){return x;} return inner;} return mid;}
+            print(outer("captured")()());)", "global\nglobal\nglobal\ncaptured\n");
+    } else if (test == "first_class") {
+        expect(scope, R"(
+            fun twice(f,x){return f(f(x));}
+            fun inc(x){return x+1;}
+            let a=inc; print(a==inc); print(a==twice);
+            print(twice(a,3)); print([a]);)", "true\nfalse\n5\n[<fun inc>]\n");
+    } else if (test == "local_recursion") {
+        expect(scope, R"(
+            fun make(){fun sum(n){if(n==0)return 0;return n+sum(n-1);} return sum;}
+            let f=make();)", "");
+        expect(scope, "print(f(5));", "15\n");
+    } else if (test == "boundary") {
+        reject<ParseError>(scope, "while(true){fun f(){break;}}", "outside a loop", 21);
+        reject<ParseError>(scope, "for(;;){fun f(){continue;}}", "outside a loop", 17);
+        expect(scope, "fun stop(){while(true){break;}return 3;} print(stop());", "3\n");
+    } else if (test == "call_recovery") {
+        expect(scope, "let x=8; fun bad(x){return 1/x;} fun wrap(){return bad(0);}", "");
+        reject<RuntimeError>(scope, "wrap();", "Division", 29);
+        expect(scope, "print(x); print(bad(2));", "8\n0.5\n");
+    } else if (test == "functions") {
+        expect(scope, "fun add(a,b){return a+b;} print(add(1,add(2,3)));", "6\n");
+        expect(scope, "fun empty(){} fun stop(){return; print(1);} print(empty()); print(stop());",
+               "null\nnull\n");
+        expect(scope, "fun show(x){print(x);} show(41);", "41\n");
+    } else if (test == "recursion") {
+        expect(scope, R"(
+            fun even(n){if(n==0)return true; return odd(n-1);}
+            fun odd(n){if(n==0)return false; return even(n-1);}
+            print(even(10)); print(odd(5));)", "true\ntrue\n");
+    } else if (test == "call_errors") {
+        expect(scope, "fun id(x){return x;}", "");
+        reject<RuntimeError>(scope, "id();", "Expected 1", 3);
+        reject<RuntimeError>(scope, "id(1,2);", "got 2", 3);
+        reject<RuntimeError>(scope, "42();", "not callable", 3);
+        reject<ParseError>(scope, "return 1;", "outside a function", 1);
+        reject<ParseError>(scope, "fun f(x,x){}", "Duplicate parameter", 9);
+        reject<ParseError>(scope, "id(1;", "after arguments", 5);
+    } else if (test == "depth") {
+        expect(scope, "fun deep(n){if(n==0)return 0;return deep(n-1);}", "");
+        reject<RuntimeError>(scope, "deep(100);", "depth limit", 41);
+        expect(scope, "print(deep(3));", "0\n");
+    } else if (test == "return_loop") {
+        expect(scope, "fun find(){for(let i=0;;i=i+1){if(i==3)return i;}} print(find());", "3\n");
+    } else if (test == "array_literals") {
         expect(scope, R"(print([]); print([1+2, "Nova", true, null, [false]]);)",
                "[]\n[3, Nova, true, null, [false]]\n");
     } else if (test == "array_index") {

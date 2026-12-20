@@ -19,7 +19,7 @@ Lexical and syntax errors prevent execution of the entire file or pending submis
 
 The library parses one expression ending at the end of input. Statements and semicolons are outside this entry point. From highest to lowest precedence, the supported forms are
 
-1. Literals, identifiers, parenthesized expressions and array indexing
+1. Literals, identifiers, parenthesized expressions, calls and array indexing
 2. Prefix `!` and `-`
 3. `*`, `/` and `%`
 4. `+` and `-`
@@ -29,7 +29,7 @@ The library parses one expression ending at the end of input. Statements and sem
 8. `||`
 9. `=`
 
-Binary operators group to the left except assignment, which groups to the right and requires an identifier or indexed element as its target. The first syntax error stops parsing. To bound stack use, a single expression permits up to 256 active expression calls and 1,024 combined infix and indexing operations.
+Binary operators group to the left except assignment, which groups to the right and requires an identifier or indexed element as its target. The first syntax error stops parsing. To bound stack use, a single expression permits up to 256 active expression calls and 1,024 combined infix, call and indexing operations.
 
 ## Scalar values in the C++ library
 
@@ -161,32 +161,6 @@ Assignment shares the same mutable array. Equality compares array identity, so t
 
 Printing uses brackets and comma-separated values. Strings display without quotes. The formatter uses an ellipsis beyond 256 nested arrays or 100,000 expanded elements to bound repeated expansion.
 
-## Planned language extensions
-
-### Additional runtime types
-
-Callable values are planned. Array utilities `len`, `push` and `pop` will be introduced with the standard library.
-
-### Operator Precedence
-
-From highest to lowest:
-
-1. Grouping, function calls and array indexing.
-2. Unary operators.
-3. Multiplication, division and modulo.
-4. Addition and subtraction.
-5. Comparison operators.
-6. Equality operators.
-7. Logical AND.
-8. Logical OR.
-9. Assignment.
-
-Assignment must be right-associative.
-
-Ordinary binary arithmetic operators must be left-associative.
-
-Reject invalid assignment targets.
-
 ### Comments
 
 Support single-line comments:
@@ -216,7 +190,7 @@ Report invalid escape sequences and unterminated strings.
 
 ### User-Defined Functions
 
-Use a readable function declaration syntax:
+Declare a named function with `fun` followed by its parameters and a braced body.
 
     fun add(a, b) {
         return a + b;
@@ -228,26 +202,11 @@ Expected output:
 
     30
 
-Support:
-
-- Function declarations.
-- Parameters.
-- Arguments.
-- Function calls.
-- Return statements.
-- Functions without explicit return values.
-- Nested function declarations.
-- Functions as first-class values.
-
-A function without an explicit return should return null.
-
-Validate argument counts.
-
-Reject return statements outside functions.
+A function can be assigned, passed as an argument, stored in an array, nested or returned. Functions compare by identity and display as `<fun name>`. Parameter names must be unique. Calls require an exact argument count and evaluate arguments left to right. The first return exits the function, including from nested loops. A bare return or reaching the end yields null. Return is invalid outside a function. Loop control cannot cross a function boundary.
 
 ### Recursion
 
-Support recursive function calls.
+A function can call itself by name.
 
 Example:
 
@@ -265,13 +224,13 @@ Expected output:
 
     120
 
-Mutual recursion depends on the final declaration rules.
+Global functions can call one another after both declarations have executed. Nested functions capture only local names visible at declaration time, including their own name.
 
-Implement a reasonable call-depth limit to prevent uncontrolled native stack exhaustion.
+Exceeding 64 active calls raises a runtime error.
 
 ### Closures
 
-Implement lexical closures that capture variables from their defining environment.
+Closures capture mutable bindings in their defining environment.
 
 Example:
 
@@ -298,11 +257,13 @@ Expected output:
     2
     3
 
-Ensure separate closure instances maintain independent captured state.
-
-Ensure captured variables remain available after their defining function returns.
+Separate calls to the factory create independent counters. Functions from the same invocation share the captured state even after their defining call returns.
 
 Names bind to declarations in the defining lexical scope. See the [architecture](ARCHITECTURE.md) for lifetime considerations.
+
+## Planned language extensions
+
+Array utilities `len`, `push` and `pop` are planned with the standard library.
 
 ### User Input
 

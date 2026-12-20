@@ -59,9 +59,15 @@ struct IndexedAssignment {
     ExprPtr value;
 };
 
+struct Call {
+    ExprPtr callee;
+    Token paren;
+    std::vector<ExprPtr> arguments;
+};
+
 struct Expr {
     using Node = std::variant<Literal, Grouping, Unary, Binary, Variable, Assignment,
-                              ArrayLiteral, Index, IndexedAssignment>;
+                              ArrayLiteral, Index, IndexedAssignment, Call>;
     Node node;
 
     explicit Expr(Node node) : node(std::move(node)) {}
@@ -86,12 +92,24 @@ struct Block;
 struct IfStmt;
 struct WhileStmt;
 struct ForStmt;
+struct FunctionStmt;
+struct ReturnStmt {
+    ExprPtr value;
+};
 struct BreakStmt {};
 struct ContinueStmt {};
 using Stmt = std::variant<ExpressionStmt, PrintStmt, LetStmt, std::unique_ptr<Block>,
                           std::unique_ptr<IfStmt>, std::unique_ptr<WhileStmt>,
-                          std::unique_ptr<ForStmt>, BreakStmt, ContinueStmt>;
+                          std::unique_ptr<ForStmt>, BreakStmt, ContinueStmt,
+                          std::shared_ptr<const FunctionStmt>, ReturnStmt>;
 using Program = std::vector<Stmt>;
+
+struct FunctionStmt {
+    Token name;
+    std::vector<Token> parameters;
+    Program body;
+    std::shared_ptr<const std::string> source;
+};
 
 struct Block {
     Program statements;

@@ -47,7 +47,7 @@ std::string diagnostic(std::string_view source, nova::Position position, const c
 }
 
 void run(const std::string& source, nova::Environment& globals) {
-    const auto program = nova::parseProgram(nova::tokenize(source));
+    const auto program = nova::parseProgram(nova::tokenize(source), source);
     nova::execute(program, globals, std::cout);
 }
 
@@ -121,7 +121,8 @@ int repl() {
                 status = sourceError;
             }
         } catch (const nova::RuntimeError& error) {
-            std::cerr << diagnostic(source, error.position, error.what()) << '\n';
+            const auto& origin = error.source ? *error.source : source;
+            std::cerr << diagnostic(origin, error.position, error.what()) << '\n';
             status = runtimeError;
         }
         if (!pendingError.empty()) {
