@@ -7,7 +7,7 @@ namespace nova {
 
 class Environment {
 public:
-    Environment() = default;
+    Environment();
     explicit Environment(Environment* enclosing) : parent(enclosing) {}
     ~Environment();
     Environment(const Environment&) = delete;

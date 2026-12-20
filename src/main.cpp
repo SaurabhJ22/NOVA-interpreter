@@ -14,8 +14,7 @@ constexpr int runtimeError = 70;
 constexpr int inputError = 74;
 
 constexpr auto banner = "Nova Programming Language\n"
-                        "Version 0.1.0-dev\n"
-                        "Interpreter under development.\n";
+                        "Version " NOVA_VERSION "\n";
 
 constexpr auto help = "Usage: nova [file.nova | --help | --version]\n"
                       "Without a file, enter statements ending in ';' or blocks.\n"

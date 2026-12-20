@@ -72,3 +72,13 @@ Each invocation creates a frame for parameters and local declarations. Lookup ch
 ### Lifetime limits
 
 Capturing all visible local bindings simplifies lexical resolution but can retain unused data. A nested function may capture its own binding, including through arrays. The session keeps weak references to local functions and clears their captures on teardown. Cycles can remain allocated during a long session. Function values belong to their originating session. The interpreter has no garbage collector.
+
+## Built-in functions
+
+Each root environment registers the [standard library](../src/builtins.cpp) once. A built-in function carries a name and argument count in place of a user declaration. Both kinds of call validate the count and evaluate arguments from left to right. The built-in dispatcher receives values, the call position and the input and output streams. This keeps terminal reads separate from expression parsing.
+
+Both indexed assignment and push use the same array cycle check. Indexed assignment holds the array handle and offset across evaluation of the right side. It checks the offset again before storing because pop may have shortened the array and push may have moved its storage.
+
+## Test boundaries
+
+Component tests inspect tokens, syntax tree shape and scalar formatting. Interpreter tests run source strings with a fresh environment and an output buffer. CLI tests run the executable with bounded timeouts, feed input through files and compare exit status, standard output and diagnostics. Examples used by the tests are also runnable from the terminal.

@@ -19,6 +19,7 @@ struct Array {
     std::vector<Value> elements;
 };
 
+bool createsCycle(const ArrayPtr& destination, const Value& value);
 std::string formatValue(const Value& value);
 
 } // namespace nova

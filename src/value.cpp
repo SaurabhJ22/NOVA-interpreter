@@ -1,10 +1,29 @@
 #include "value.hpp"
 #include "function.hpp"
 
+#include <unordered_set>
 #include <charconv>
 #include <stdexcept>
 
 namespace nova {
+
+// A new edge into an array must not make it reachable from itself.
+bool createsCycle(const ArrayPtr& destination, const Value& value) {
+    const auto* root = std::get_if<ArrayPtr>(&value);
+    if (!root) return false;
+    std::vector<const Array*> pending{root->get()};
+    std::unordered_set<const Array*> seen;
+    while (!pending.empty()) {
+        const auto* current = pending.back();
+        pending.pop_back();
+        if (current == destination.get()) return true;
+        if (!seen.insert(current).second) continue;
+        for (const auto& element : current->elements) {
+            if (const auto* child = std::get_if<ArrayPtr>(&element)) pending.push_back(child->get());
+        }
+    }
+    return false;
+}
 
 static std::string formatScalar(const Value& value) {
     if (std::holds_alternative<std::monostate>(value)) {
@@ -18,6 +37,7 @@ static std::string formatScalar(const Value& value) {
     }
 
     if (const auto* fn = std::get_if<FunctionPtr>(&value)) {
+        if ((*fn)->builtin) return "<builtin " + (*fn)->builtin->name + ">";
         return "<fun " + (*fn)->declaration->name.lexeme + ">";
     }
     const double number = std::get<double>(value);

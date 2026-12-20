@@ -4,6 +4,10 @@
 
 namespace nova {
 
+Environment::Environment() {
+    registerBuiltins(*this);
+}
+
 Environment::~Environment() {
     // A local function can capture its own binding. Break remaining cycles at session end.
     for (const auto& entry : closures) {

@@ -1,7 +1,6 @@
 #include "interpreter.hpp"
 #include <cmath>
 #include <iostream>
-#include <unordered_set>
 
 namespace nova {
 
@@ -71,24 +70,6 @@ Element locate(const Index& target, Environment& scope) {
     return {*array, static_cast<std::size_t>(*n)};
 }
 
-// A new edge into an array must not make it reachable from itself.
-bool createsCycle(const ArrayPtr& destination, const Value& value) {
-    const auto* root = std::get_if<ArrayPtr>(&value);
-    if (!root) return false;
-    std::vector<const Array*> pending{root->get()};
-    std::unordered_set<const Array*> seen;
-    while (!pending.empty()) {
-        const auto* current = pending.back();
-        pending.pop_back();
-        if (current == destination.get()) return true;
-        if (!seen.insert(current).second) continue;
-        for (const auto& element : current->elements) {
-            if (const auto* child = std::get_if<ArrayPtr>(&element)) pending.push_back(child->get());
-        }
-    }
-    return false;
-}
-
 Value binary(const Binary& expr, Environment& scope) {
     const auto& op = expr.op;
     const Value left = evaluate(*expr.left, scope);
@@ -146,6 +127,10 @@ Value evaluate(const Expr& expression, Environment& scope) {
     if (const auto* write = std::get_if<IndexedAssignment>(&node)) {
         const auto target = locate(write->target, scope);
         Value value = evaluate(*write->value, scope);
+        // A call on the right can shrink the same array through an alias.
+        if (target.offset >= target.array->elements.size()) {
+            throw RuntimeError(write->target.bracket.start, "Array index out of bounds.");
+        }
         if (createsCycle(target.array, value)) {
             throw RuntimeError(write->target.bracket.start, "Cyclic array reference.");
         }
@@ -237,8 +222,8 @@ Value invoke(const Call& call, Environment& scope) {
     const auto position = call.paren.start;
     if (!function) throw RuntimeError(position, "Value is not callable.");
 
-    const auto& declaration = *(*function)->declaration;
-    const auto count = declaration.parameters.size();
+    const auto& fn = **function;
+    const auto count = fn.builtin ? fn.builtin->arity : fn.declaration->parameters.size();
     if (call.arguments.size() != count) {
         throw RuntimeError(position, "Expected " + std::to_string(count) +
                            " arguments, got " + std::to_string(call.arguments.size()) + ".");
@@ -246,7 +231,14 @@ Value invoke(const Call& call, Environment& scope) {
     auto& global = scope.globals();
     if (global.callDepth >= 64) throw RuntimeError(position, "Call depth limit exceeded.");
     CallGuard guard(global.callDepth);
-    Environment frame(global, (*function)->captures);
+    if (fn.builtin) {
+        std::vector<Value> arguments;
+        for (const auto& arg : call.arguments) arguments.push_back(evaluate(*arg, scope));
+        return callBuiltin(*fn.builtin, arguments, position, std::cin,
+                           global.output ? *global.output : std::cout);
+    }
+    const auto& declaration = *fn.declaration;
+    Environment frame(global, fn.captures);
     for (std::size_t i = 0; i < count; ++i) {
         frame.define(declaration.parameters[i], evaluate(*call.arguments[i], scope));
     }

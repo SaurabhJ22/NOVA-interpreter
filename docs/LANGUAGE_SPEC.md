@@ -1,6 +1,6 @@
 # Nova language specification
 
-## Current lexer behavior
+## Source text
 
 Source files and interactive submissions use the same grammar. Each file or complete submission is parsed before execution. Interactive variables persist across submissions. Use semicolons to finish simple statements. The terminal commands `:quit` and `:cancel` are reserved on their own lines in interactive and piped input only.
 
@@ -15,7 +15,7 @@ Source files and interactive submissions use the same grammar. Each file or comp
 
 Lexical and syntax errors prevent execution of the entire file or pending submission. A runtime error stops the current execution while retaining earlier output and changes to surviving variables. Local scopes unwind. The REPL accepts a new submission after an error. An incomplete submission at end of input reports a source error.
 
-## Current expression syntax
+## Expression syntax
 
 The library parses one expression ending at the end of input. Statements and semicolons are outside this entry point. From highest to lowest precedence, the supported forms are
 
@@ -33,7 +33,7 @@ Binary operators group to the left except assignment, which groups to the right 
 
 ## Scalar values in the C++ library
 
-The library can construct and format four kinds of values. Formatting adds no trailing newline.
+These four scalar types are available alongside arrays and functions. Formatting adds no trailing newline.
 
 | Type | Display |
 | --- | --- |
@@ -161,33 +161,6 @@ Assignment shares the same mutable array. Equality compares array identity, so t
 
 Printing uses brackets and comma-separated values. Strings display without quotes. The formatter uses an ellipsis beyond 256 nested arrays or 100,000 expanded elements to bound repeated expansion.
 
-### Comments
-
-Support single-line comments:
-
-    // This is a comment
-
-Support block comments:
-
-    /* This is a
-       multiline comment */
-
-Report unterminated block comments.
-
-### Strings
-
-Support double-quoted strings.
-
-Support basic escape sequences:
-
-- Newline.
-- Tab.
-- Quotation mark.
-- Backslash.
-- Carriage return.
-
-Report invalid escape sequences and unterminated strings.
-
 ### User-Defined Functions
 
 Declare a named function with `fun` followed by its parameters and a braced body.
@@ -261,54 +234,53 @@ Separate calls to the factory create independent counters. Functions from the sa
 
 Names bind to declarations in the defining lexical scope. See the [architecture](ARCHITECTURE.md) for lifetime considerations.
 
-## Planned language extensions
+## Standard library
 
-Array utilities `len`, `push` and `pop` are planned with the standard library.
+The 16 built-ins are function values in the global environment. Pass them as arguments or store them in variables. Calling a function with the wrong number of arguments raises a runtime error before any argument is evaluated. Local declarations may shadow these names. A second declaration of the same name in the global environment is an error.
 
-### User Input
+### Types and conversions
 
-Support:
+| Call | Result |
+| --- | --- |
+| `type(x)` | One of the strings `"number"`, `"string"`, `"boolean"`, `"null"`, `"array"` or `"function"`. |
+| `str(x)` | The text that printing the value would produce, without an extra newline. |
+| `num(x)` | Keeps a number, maps true to 1 and false to 0, or parses an entire finite numeric string. Decimal exponents in strings are allowed. Leading whitespace, leading plus, trailing text and out-of-range values fail. |
+| `bool(x)` | Keeps a boolean, converts zero to false and other numbers to true, or accepts either exact string `"true"` or `"false"`. |
 
-    let name = input("Enter your name: ");
+Unsupported conversions raise a runtime error. Conversions are explicit. For example, `if (bool(1)) print("yes");` is valid while `if (1)` fails its condition check.
 
-    print("Hello, " + name);
+### Strings and arrays
 
-Input should return a string.
+| Call | Result |
+| --- | --- |
+| `len(x)` | Number of bytes in a string or elements in an array. |
+| `push(a, x)` | Appends x to array a and returns the new length. A cyclic array insertion fails. |
+| `pop(a)` | Removes and returns the final element. An empty array raises an error. |
 
-Handle end-of-input gracefully.
+Mutations are visible through aliases. For indexed assignment the interpreter rechecks the destination after evaluating the right side. For example, with `let a = [1];`, the statement `a[0] = pop(a);` removes the item and then reports an invalid destination. The array remains empty.
 
-### Standard Library
+### Mathematics
 
-Implement a small but useful standard library.
+All arguments must be numbers. Invalid domains and non-finite results raise runtime errors.
 
-Suggested functions:
+| Call | Result |
+| --- | --- |
+| `abs(x)` | Absolute value |
+| `min(x, y)` | Smaller argument |
+| `max(x, y)` | Larger argument |
+| `sqrt(x)` | Non-negative square root for x ≥ 0 |
+| `pow(x, y)` | Real-valued x raised to y, when finite |
+| `floor(x)` | Greatest integer no larger than x |
+| `ceil(x)` | Least integer no smaller than x |
+| `round(x)` | Nearest integer, with ties rounded away from zero |
 
-Type and conversion:
+### Terminal input
 
-    type(value)
-    str(value)
-    num(value)
-    bool(value)
+`input(prompt)` writes a string prompt without a newline, flushes output and reads one line of standard input. The result is a string with its line ending removed. An empty line and end-of-input both yield an empty string. A non-string prompt or a read failure raises a runtime error.
 
-Strings and arrays:
+```nova
+let name = input("Name: ");
+print("Hello, " + name);
+```
 
-    len(value)
-    push(array, value)
-    pop(array)
-
-Mathematics:
-
-    abs(number)
-    min(a, b)
-    max(a, b)
-    sqrt(number)
-    pow(base, exponent)
-    floor(number)
-    ceil(number)
-    round(number)
-
-Input:
-
-    input(prompt)
-
-Argument counts, conversions, type errors and mathematical domain errors will be specified as each function becomes available.
+In an interactive session the next line belongs to the waiting input call. In file mode program text comes from the file and responses come from standard input.

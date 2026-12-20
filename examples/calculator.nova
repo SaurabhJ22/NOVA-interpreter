@@ -1,0 +1,15 @@
+let left = num(input("First number: "));
+let op = input("Operator (+, -, *, /): ");
+let right = num(input("Second number: "));
+
+if (op == "+") {
+    print(left + right);
+} else if (op == "-") {
+    print(left - right);
+} else if (op == "*") {
+    print(left * right);
+} else if (op == "/") {
+    print(left / right);
+} else {
+    print("Unknown operator");
+}
