@@ -1,8 +1,12 @@
 # Nova architecture
 
-## Current components
+## Following a line of Nova
 
-CMake builds the `nova` executable from [main.cpp](../src/main.cpp). It links to nova_core and dispatches file execution, interactive input, help and version requests. The separate `nova_core` library contains the lexer, expression parser, syntax tree definitions, scalar values and evaluator. The unit tests call the library directly, so scanning can be tested independently of command-line input.
+Consider `print(2 + 3 * 4);`. Whether you enter it at the prompt or save it in a file, [main.cpp](../src/main.cpp) uses the same three functions in `nova_core`.
+
+1. [tokenize](../src/lexer.cpp) records each token and its position. The `*` is at column 13.
+2. [parseProgram](../src/parser.cpp) builds a print statement. Its expression adds `2` to the result of `3 * 4`. The shape of the tree settles which operator goes first.
+3. [execute](../src/interpreter.cpp) walks the tree and writes `14` to the output stream. Tests can supply a string stream here to check the result without opening a terminal.
 
 ### File and interactive input
 
@@ -65,13 +69,23 @@ Arrays store vectors of values behind shared pointers. A write of another array 
 
 The parser builds a call node with a callee and ordered argument expressions. Calls and indexes can chain. Function declarations own immutable syntax through shared pointers. Definitions in the same input share source text for diagnostics after the input buffer is gone.
 
-A [function value](../include/function.hpp) holds the declaration and a map of captured bindings. The interpreter resolves local names at declaration time by copying the visible binding map from inner to outer scopes. Each entry shares a mutable cell. Later declarations cannot change the chosen binding, while assignment changes the value seen by all closures sharing that cell. Global names are looked up at call time.
+### Why the second counter starts at one
+
+[closures.nova](../examples/closures.nova) calls `makeCounter()` twice, then calls the first counter three times and the second once. The output is `1, 2, 3, 1`, one number per line.
+
+Each call to `makeCounter()` creates a separate place to store `count`. When [Environment::defineFunction](../src/environment.cpp) defines `increment`, it copies the visible local names into the [function](../include/function.hpp). Each name points to the same storage it used in the enclosing scope. That keeps the first counter's `count` alive after `makeCounter()` returns. The second counter has its own storage.
+
+The search starts in the nearest scope. Once a name has been captured, an outer declaration with the same name cannot replace it. Nova looks up globals at call time.
 
 Each invocation creates a frame for parameters and local declarations. Lookup checks this frame, then the captured cells, then globals. Caller locals are never part of this chain. A return transfers its value directly to the call boundary, unwinding intermediate blocks and loops. Scope guards restore the call depth and output stream on errors.
 
-### Lifetime limits
+### Why the session clears captures
 
-Capturing all visible local bindings simplifies lexical resolution but can retain unused data. A nested function may capture its own binding, including through arrays. The session keeps weak references to local functions and clears their captures on teardown. Cycles can remain allocated during a long session. Function values belong to their originating session. The interpreter has no garbage collector.
+A local function needs to find its own name for recursion. Nova defines that name before collecting the visible bindings. Even a function like `increment` that never calls itself can therefore hold a reference back to itself through its capture map. Dropping the last user variable alone won't free that cycle.
+
+The global environment keeps a weak reference to each local function. When the session ends, its destructor clears the capture maps of surviving functions, breaking those cycles. Clearing them when `makeCounter()` returns would lose access to `count` too early.
+
+Function values belong to their originating session. Nova has no garbage collector, so long sessions can retain cycles and unused captured values until exit.
 
 ## Built-in functions
 

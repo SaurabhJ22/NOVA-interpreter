@@ -1,15 +1,19 @@
-# Nova — Programming Language Interpreter
+# Nova
 
-![C++17](https://img.shields.io/badge/C%2B%2B-17-2563eb)
-![Version 0.1.1](https://img.shields.io/badge/version-0.1.1-7652bd)
-![Tested on Linux x86-64](https://img.shields.io/badge/tested_on-Linux_x86__64-334155)
-[![Local tests 135 passed](https://img.shields.io/badge/local_tests-135_passed-16835b)](#tests)
+Nova is a small, dynamically typed language with a tree-walk interpreter written in C++17.
 
-Nova is a dynamically typed programming language with a tree-walk interpreter written in C++17. Run a `.nova` file or try functions, arrays and closures in an interactive terminal.
+Here's something to try at the prompt. If you put a row into a matrix and then change the row, what happens to the matrix?
 
-[Try Nova](#quick-start) · [Verify the tests](#tests) · [Language reference](docs/LANGUAGE_SPEC.md) · [Demo guide](docs/DEMO.md)
+```nova
+let row = [1, 2];
+let matrix = [row];
+row[0] = 9;
+print(matrix);
+```
 
-![Nova terminal session showing square(5) returning 25 and an array updated to contain 1, 2, 3 and 16](docs/nova-session.svg)
+Nova prints `[[9, 2]]`. The matrix holds a reference to the row. In a fresh session, replace the third line with `row = [9, 2];` and run the example again. This time you get `[[1, 2]]`. You gave the name `row` to a new array, leaving the original one inside the matrix.
+
+[Quick start](#quick-start) · [Examples](#usage) · [Language reference](docs/LANGUAGE_SPEC.md) · [Tests](#tests)
 
 ## Quick start
 
@@ -41,22 +45,13 @@ ctest --test-dir build --output-on-failure
 
 If you already have the source, start at the first CMake command in the project folder. See [build from source](#build-from-source) for Windows and macOS.
 
-### Try a function
+### At the prompt
 
-Start `./build/nova` from the source build or `./bin/nova` from the extracted package. Enter each line and press Enter.
+Run `./build/nova` from the project folder or `./bin/nova` from the extracted package. Type only the code after `nova>` and press Enter after the last line.
 
-```nova
-fun square(x) { return x * x; }
-print(square(5));
-```
+![Nova terminal session showing square(5) returning 25 and an array updated to contain 1, 2, 3 and 16](docs/nova-session.svg)
 
-Expected output
-
-```text
-25
-```
-
-Type `:quit` to exit.
+The prompt remembers variables. Once you've entered `let age = 20;`, use `age = 21;` to change it. A second `let age` in the same scope gives a duplicate declaration error. Use `print(age);` to see the value and `:quit` to exit.
 
 ## Features and architecture
 
@@ -67,27 +62,7 @@ Type `:quit` to exit.
 
 The lexer produces tokens. The recursive-descent parser builds a syntax tree. The interpreter walks that tree and stores variables in nested environments. See the [language specification](docs/LANGUAGE_SPEC.md) and [architecture](docs/ARCHITECTURE.md).
 
-## Project layout
-
-| Directory | Contents |
-| --- | --- |
-| `include/` | Public C++ headers for the interpreter library |
-| `src/` | Interpreter, standard library and command-line entry point |
-| `examples/` | Runnable Nova programs |
-| `tests/` | Unit tests, integration tests and source fixtures |
-| `docs/` | Language reference, architecture and [demonstration guide](docs/DEMO.md) |
-| `build/` | Generated binaries and test artifacts |
-
-## Run a binary package
-
-Extract the archive for your operating system and CPU. Open a terminal in the extracted folder and run the command for your platform. See [START_HERE.md](START_HERE.md) for details.
-
-| Platform | Run the sample | Interactive prompt |
-| --- | --- | --- |
-| Windows PowerShell | `.\bin\nova.exe examples\hello.nova` | `.\bin\nova.exe` |
-| Linux or macOS | `./bin/nova examples/hello.nova` | `./bin/nova` |
-
-Binary packages include the executable, examples and language documentation. No compiler or editor is needed to run them. A source ZIP requires a build first.
+See the [demo guide](docs/DEMO.md) for a walkthrough of the examples or [START_HERE.md](START_HERE.md) for help running a binary package.
 
 ## Build from source
 
@@ -99,7 +74,7 @@ Use CMake 3.20 or newer for the commands below. Build on the target system.
 | Linux | GCC 11 or newer and Make, or another compatible C++17 toolchain |
 | macOS | Xcode Command Line Tools with Apple Clang and Make |
 
-From the project root, run these commands on any platform.
+Linux x86-64 is the verified platform for v0.1.1. Native Windows and macOS builds still need testing. Run these commands from the project root.
 
 ```sh
 cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
@@ -119,7 +94,7 @@ cmake -P cmake/package.cmake
 
 The script configures a Release build, runs the tests, then writes a ZIP on Windows or a tar.gz on Linux and macOS, plus a SHA-256 checksum, to `build/packages/`. Use the archive matching the local operating system and CPU. Build separately on Intel and Apple Silicon Macs for both architectures. The script does not sign, notarize or publish binaries.
 
-On Linux, `cmake -DNOVA_STATIC_LINUX=ON -P cmake/package.cmake` requests static linking when the compiler and static libraries support it. The default Linux build uses the system runtime. Native Windows and macOS packages require verification on their respective platforms. Linux x86-64 was tested with GCC 15.2.0 and CMake 4.2.3.
+On Linux, `cmake -DNOVA_STATIC_LINUX=ON -P cmake/package.cmake` requests static linking when the compiler and static libraries support it. The default Linux build uses the system runtime.
 
 ## Usage
 
@@ -222,7 +197,7 @@ This prints `20` and then `10` on separate lines.
 
 ## Tests
 
-**Last local check for Nova 0.1.1 on Linux x86-64** — 135 tests passed, 0 failed with GCC 15.2.0 and CMake 4.2.3. The badge records this manual run. It does not update automatically.
+**Last local check for Nova 0.1.1 on Linux x86-64** — 135 tests passed, 0 failed with GCC 15.2.0 and CMake 4.2.3.
 
 After building from source, run the suite from the project root.
 
@@ -236,7 +211,7 @@ Expected summary for this version
 100% tests passed, 0 tests failed out of 135
 ```
 
-The tests cover token sequences, escape handling, source positions, invalid input, operator precedence, associativity, tree ownership, arithmetic, short-circuit logic, variable lifetime, shadowing, scope recovery, runtime diagnostics, value formatting and file execution, interactive input and version output.
+Unit tests exercise the lexer, parser and evaluator directly. To see what happens when they run together, try a single integration test.
 
 The [Fibonacci example](examples/fibonacci.nova) exercises a while loop, local declarations and reassignment. Run its integration test with verbose output to see the sequence.
 
